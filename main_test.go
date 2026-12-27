@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -153,6 +154,37 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	if strings.Contains(s, "raccourcir") {
 		t.Fatalf("the intention of a is still there: %q", s)
 	}
+}
+
+// Many modified files are cut short, but never hide what sessions say.
+func TestModifsDoNotHideADecision(t *testing.T) {
+	t.Parallel()
+	da, db := worktrees(t)
+	a, b, late := actor{t, "session-a", da}, actor{t, "session-b", db}, actor{t, "session-c", db}
+	declare := func(who actor, why string) (int, string) {
+		return who.event("PostToolUse", "mcp__au-courant__"+core.ToolIntent, map[string]any{"sujet": "auth", "pourquoi": why})
+	}
+	declare(b, "page de connexion")
+	declare(a, "changer les jetons")
+	a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": "plus de mot de passe", "remplace": []any{}})
+	for i := range 45 {
+		a.event("PostToolUse", "Write", edit(da, fmt.Sprintf("auth/f%d.go", i)))
+	}
+	check := func(step, said string) {
+		t.Helper()
+		if n := strings.Count(said, "a modifié"); n != 40 {
+			t.Errorf("%s: %d files told", step, n)
+		}
+		if strings.Contains(said, "auth/f4.go") || !strings.Contains(said, "auth/f5.go") {
+			t.Errorf("%s: the latest files are not the ones told: %q", step, said)
+		}
+	}
+	c, s := b.event("PreToolUse", "Edit", edit(db, "auth/login.go"))
+	want(t, "b is held back, and told why", c, s, 2, "plus de mot de passe", "changer les jetons", "au-courant ls")
+	check("b", s)
+	c, s = declare(late, "affiche")
+	want(t, "a newcomer", c, s, 0, "plus de mot de passe", "changer les jetons", "au-courant ls")
+	check("newcomer", s)
 }
 
 // What no longer holds is not passed on as if it did.

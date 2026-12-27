@@ -171,9 +171,11 @@ func (s Session) leave(ctx context.Context, space ts.Space) error {
 }
 
 // describe renders tuples for a model. Text written by others is quoted, and
-// repeated modifs of a file are told once.
+// repeated modifs of a file are told once. Only modifs are limited in number:
+// what is left out here counts as told, so a decision must never be.
 func describe(tuples []ts.Tuple, last map[string]time.Time) string {
 	const limit = 40
+	modifs := 0
 	var lines []string
 	seen := map[string]bool{}
 	for _, t := range slices.Backward(tuples) { // the latest matter most
@@ -202,11 +204,15 @@ func describe(tuples []ts.Tuple, last map[string]time.Time) string {
 			continue
 		}
 		seen[line] = true
-		if len(lines) == limit {
-			lines = append(lines, "- … (plus ancien : « au-courant ls »)")
-			break
+		if t[fKind] == modif {
+			if modifs++; modifs > limit {
+				continue
+			}
 		}
 		lines = append(lines, line)
+	}
+	if modifs > limit {
+		lines = append(lines, fmt.Sprintf("- … et %d modifications plus anciennes (« au-courant ls »)", modifs-limit))
 	}
 	slices.Reverse(lines)
 	return strings.Join(lines, "\n")
