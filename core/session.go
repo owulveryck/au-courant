@@ -78,7 +78,7 @@ func (s Session) others(ctx context.Context, space ts.Space, c ts.Cursor, subjec
 			unseen[ref(t)] = true
 		}
 	}
-	return slices.DeleteFunc(inForce(all), func(t ts.Tuple) bool {
+	return slices.DeleteFunc(InForce(all), func(t ts.Tuple) bool {
 		if t[fKind] == replacement {
 			if old, _ := replaced(t); unseen[old] {
 				return true // no need to hear that it is gone
@@ -99,8 +99,8 @@ func replaced(t ts.Tuple) (old, by string) {
 	return old, by
 }
 
-// inForce drops the decisions that another one replaces.
-func inForce(tuples []ts.Tuple) []ts.Tuple {
+// InForce drops, in place, the decisions that another one replaces.
+func InForce(tuples []ts.Tuple) []ts.Tuple {
 	gone := map[string]bool{}
 	for _, t := range tuples {
 		if t[fKind] == replacement {

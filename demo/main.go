@@ -4,6 +4,9 @@
 //
 // The sessions are those anyone would open, and their lines are typed for them.
 // With DEMO_BOB=copilot, Bob uses GitHub Copilot CLI: same folder, same hooks.
+// With DEMO_FULL=1, the scene explains au-courant: Alice and Bob prepare this
+// very demo and say what to look at. Decisions go both ways, and the agents put
+// in bold what they owe to the other session.
 // With DEMO_AUTO=1, they have no interface and need nobody: this program shows
 // what they say, and what the hooks tell them.
 package main
@@ -32,6 +35,7 @@ import (
 	"github.com/owulveryck/au-courant/adapter/claude"
 	"github.com/owulveryck/au-courant/adapter/local"
 	"github.com/owulveryck/au-courant/core"
+	"github.com/owulveryck/au-courant/tuplespace"
 )
 
 type line struct{ who, says string }
@@ -40,6 +44,10 @@ type scene struct {
 	subjects                    []core.Subject
 	style                       string // how the agents should write
 	lines                       []line
+	fullSubjects                []core.Subject // the same three, with DEMO_FULL=1
+	fullStyle                   string
+	fullLines                   []line
+	replaced                    string
 	classifier, list, space, no string
 	yes, form, end, quit        string
 	hook, wait, trust, asks     string
@@ -60,6 +68,26 @@ var scenes = map[string]scene{
 			{"Alice", "It's settled: people sign in with their GitHub account, no password."},
 			{"Bob", "Good. Give me the final version of the message."},
 		},
+		fullSubjects: []core.Subject{
+			{Name: "demo", Description: "form, length and running order of the au-courant demo"},
+			{Name: "message", Description: "audience of the demo, and the words used to present au-courant"},
+			{Name: "storage", Description: "where and how the tuples of the space are kept"},
+		},
+		fullStyle: "au-courant passes published decisions on to the other working sessions by itself, so never ask anyone to tell someone else. Answer in English, in at most three short sentences of plain text. No Markdown, with one exception: put in bold, between double asterisks, the words you write because of what another session decided. What your own session decides or publishes is never in bold.",
+		fullLines: []line{
+			{"Alice", "I'm Alice, an agentic engineer. I work on how our team coordinates: we each have our own agent, and none of them knows what the others have decided. Explain in two sentences why that is a problem."},
+			{"Bob", "I'm Bob, the product manager. I want teamwork to be transparent, without having to tell everyone everything. Write a two-sentence invitation to the au-courant demo. I picture a 10-minute slide show, but nothing is decided."},
+			{"Alice", "Below, the classifier reads our messages, and the tuple space keeps what matters to the others. This is only a question, so nothing should be published: for the demo, slides or live?"},
+			{"Alice", "It's decided: the demo will be live, with two real agents, in 3 minutes, without slides. This time my agent fills in a form, and the decision should appear below."},
+			{"Bob", "Alice told me nothing. Is my invitation still right?"},
+			{"Bob", "My turn, it's decided: the demo is for non-technical people. We don't say \"tuple\", we say \"card\"."},
+			{"Alice", "Write the sentence that will present the bottom pane to the audience."},
+			{"Alice", "Unrelated: a synonym for \"quick\"? Bob should not hear about it."},
+			{"Alice", "I changed my mind, and it's final: the demo will last 5 minutes, not 3."},
+			{"Bob", "Give me the final invitation."},
+			{"Bob", "For someone discovering au-courant: what just happened between Alice and me, and what is it good for?"},
+		},
+		replaced:   "replaced",
 		classifier: "CLASSIFIER", list: "picks from a closed list", space: "TUPLE SPACE", yes: "yes", no: "no",
 		form: "form", end: "The end.", quit: "Ctrl-q: quit",
 		hook: "LAST HOOK", asks: "A question is waiting in the pane of %s: answer it, and the demo goes on.", wait: "Waiting for Alice's session...", trust: "If Claude Code asks whether to trust the temporary folder, choose Yes in Alice's pane: down arrow, then Enter.",
@@ -78,6 +106,26 @@ var scenes = map[string]scene{
 			{"Alice", "C'est tranché : on se connecte avec son compte GitHub, pas de mot de passe."},
 			{"Bob", "Bien. Donne-moi la version finale du message."},
 		},
+		fullSubjects: []core.Subject{
+			{Name: "démo", Description: "forme, durée et déroulement de la démo d'au-courant"},
+			{Name: "message", Description: "public visé par la démo, et mots employés pour présenter au-courant"},
+			{Name: "stockage", Description: "où et comment les tuples de l'espace sont gardés"},
+		},
+		fullStyle: "au-courant transmet tout seul les décisions publiées aux autres sessions de travail : ne demande donc à personne de prévenir quelqu'un. Réponds en français, en trois phrases courtes au plus, en texte simple. Pas de Markdown, à une exception près : mets en gras, entre doubles astérisques, les mots que tu écris à cause de ce qu'une autre session a décidé. Ce que ta propre session décide ou publie n'est jamais en gras.",
+		fullLines: []line{
+			{"Alice", "Je suis Alice, ingénieur agentique. Je travaille sur la coordination de l'équipe : chacun a son agent, et aucun ne sait ce que les autres ont décidé. Explique en deux phrases pourquoi c'est un problème."},
+			{"Bob", "Je suis Bob, product manager. Je veux un travail collaboratif transparent, sans devoir prévenir tout le monde. Rédige une invitation de deux phrases à la démo d'au-courant. J'imagine un diaporama de 10 minutes, mais rien n'est décidé."},
+			{"Alice", "En dessous, le classifieur lit nos messages, et l'espace de tuples garde ce qui compte pour les autres. Je pose une simple question, donc rien ne doit être publié : pour la démo, diaporama ou direct ?"},
+			{"Alice", "C'est décidé : la démo se fera en direct, avec deux vrais agents, en 3 minutes, sans diaporama. Cette fois, mon agent remplit un formulaire, et la décision doit apparaître en dessous."},
+			{"Bob", "Alice ne m'a rien dit. Mon invitation est-elle toujours juste ?"},
+			{"Bob", "À mon tour, c'est décidé : la démo s'adresse à des non-techniciens. On ne dit pas « tuple », on dit « fiche »."},
+			{"Alice", "Écris la phrase qui présentera au public le panneau du bas."},
+			{"Alice", "Rien à voir : un synonyme de « rapide » ? Bob ne doit pas en entendre parler."},
+			{"Alice", "Je change d'avis, c'est définitif : la démo durera 5 minutes, pas 3."},
+			{"Bob", "Donne-moi l'invitation finale."},
+			{"Bob", "Pour quelqu'un qui découvre au-courant : que vient-il de se passer entre Alice et moi, et à quoi ça sert ?"},
+		},
+		replaced:   "remplacée",
 		classifier: "CLASSIFIEUR", list: "choisit dans une liste fermée", space: "ESPACE DE TUPLES", yes: "oui", no: "non",
 		form: "formulaire", end: "Fin.", quit: "Ctrl-q : quitter",
 		hook: "DERNIER HOOK", asks: "Une question attend dans le panneau de %s : répondez, et la démo continue.", wait: "En attente de la session d'Alice...", trust: "Si Claude Code demande s'il peut faire confiance au dossier temporaire, choisissez Yes dans le panneau d'Alice : flèche bas, puis Entrée.",
@@ -96,6 +144,7 @@ var (
 	model = os.Getenv("DEMO_MODEL")
 	auto  = os.Getenv("DEMO_AUTO") == "1"
 	mixed = os.Getenv("DEMO_BOB") == "copilot"
+	full  = os.Getenv("DEMO_FULL") == "1"
 )
 
 func main() {
@@ -106,6 +155,9 @@ func main() {
 		model = "sonnet"
 	}
 	play, ok := scenes[lang]
+	if full {
+		play.subjects, play.style, play.lines = play.fullSubjects, play.fullStyle, play.fullLines
+	}
 	err := fmt.Errorf("DEMO_LANG=%s: en or fr", lang)
 	if ok {
 		switch role := strings.Join(os.Args[1:], " "); role {
@@ -660,12 +712,22 @@ func watch(play scene) error {
 		if err != nil {
 			return err
 		}
+		held := map[string]bool{}
+		for _, t := range core.InForce(slices.Clone(tuples)) {
+			held[t.String()] = true
+		}
+		if full { // the decisions are the story: the rest would push them out
+			tuples = slices.DeleteFunc(tuples, func(t tuplespace.Tuple) bool { return t[0] != "décision" })
+		}
 		for _, t := range tuples[max(0, len(tuples)-5):] {
-			color := ""
+			color, after := "", ""
 			if t[0] == "décision" {
 				color = bold + amber
+				if !held[t.String()] {
+					color, after = dim, " ← "+play.replaced
+				}
 			}
-			fmt.Fprintf(&b, "  %s%s%s\n", color, cut(named(t[:5].String()), 170), reset)
+			fmt.Fprintf(&b, "  %s%s%s%s\n", color, cut(named(t[:5].String()), 170), after, reset)
 		}
 		spoke := slices.DeleteFunc(trace("", ""), func(h hooked) bool { return h.Said == "" || h.Event == "SessionStart" })
 		if len(spoke) > 0 {

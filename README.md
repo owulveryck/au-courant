@@ -8,7 +8,7 @@ Your AI agents each work in their own bubble. What one session decides, the othe
 
 ![Animation. Alice talks about authentication; the classifier picks this subject from a closed list and code records it in the tuple space. Bob talks about the same subject, and Bob's agent writes a welcome message that asks for a password. Alice decides: GitHub account, no password. The classifier answers "impact: yes", Alice's agent fills in a form whose subject comes from the same list, and code publishes the decision. At Bob's next message, a hook passes it to Bob's agent, which corrects the welcome message.](docs/assets/conversation.en.svg)
 
-*A made-up scene: authentication does not exist in au-courant yet. To see it played by real agents: [video of Claude Code and GitHub Copilot side by side](docs/assets/demo-claude-copilot.en.webm) (50 s, no sound).*
+*A made-up scene: authentication does not exist in au-courant yet. To see real agents pass decisions on, in another scene: [video of Claude Code and GitHub Copilot side by side](docs/assets/demo-claude-copilot.en.webm) (2 min 10, no sound).*
 
 - **Nothing to remember.** Hooks do the listening and the telling, at every message and every action.
 - **No noise.** A session only hears about the subjects it is working on.
@@ -42,9 +42,11 @@ It takes about a minute, and needs Go, tmux, and Claude Code signed in: the call
 
 **Two agents of different makes.** `make demo-mixed` puts Alice in Claude Code and Bob in [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), on the same space. Each asks whether to trust the folder; Bob's calls count towards your Copilot plan.
 
-[![Recording of the mixed demo. On the left, Alice decides in Claude Code that people sign in with their GitHub account. On the right, Bob's agent, in GitHub Copilot CLI, had written a welcome message with a team password; at Bob's next message, it corrects it and mentions the decision. Below, the classifier and the tuple space.](docs/assets/demo-claude-copilot.en.webp)](docs/assets/demo-claude-copilot.en.webm)
+**The demo that explains itself.** `make demo-full` plays a longer scene with the same two agents. Alice, an engineer, and Bob, a product manager, prepare the very demo you are watching, and say what to look at in the pane below: a question that publishes nothing, a decision that corrects the other's work, another that replaces it. The agents put in bold what they write because of the other session. They judge that themselves, so take it as a pointer, not as proof: the pane below shows what was really published.
 
-*50 s, no sound. Click for the full video.*
+[![Recording of the demo. On the left, Alice decides in Claude Code that the au-courant demo will be live, in 3 minutes, without slides. On the right, Bob asks GitHub Copilot CLI whether the invitation is still right: the agent corrects it, with what comes from Alice in bold. Alice then changes the length to 5 minutes, and the final invitation follows. Below, the classifier and the tuple space, where the replaced decision is greyed out.](docs/assets/demo-claude-copilot.en.webp)](docs/assets/demo-claude-copilot.en.webm)
+
+*2 min 10, no sound. Click for the full video.*
 
 **Install it:**
 

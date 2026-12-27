@@ -245,7 +245,7 @@ func (c *Core) Declare(ctx context.Context, s Session, tool string, args map[str
 func (c *Core) decide(ctx context.Context, s Session, subject, text string, replaces []string) (string, error) {
 	about := func() (map[string]ts.Tuple, []ts.Tuple, error) {
 		all, _, err := c.Space.Since(ctx, ts.Pattern{ts.String, ts.String, ts.String, subject, ts.String, ts.String}, "")
-		held := slices.DeleteFunc(inForce(all), func(t ts.Tuple) bool { return t[fKind] != decision })
+		held := slices.DeleteFunc(InForce(all), func(t ts.Tuple) bool { return t[fKind] != decision })
 		byRef := map[string]ts.Tuple{}
 		for _, t := range held {
 			byRef[ref(t)] = t
