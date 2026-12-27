@@ -5,6 +5,7 @@ package tuplespace
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 )
 
@@ -16,7 +17,9 @@ type Space interface {
 	// Rd returns a tuple that matches p and leaves it in the space. It waits
 	// for one until ctx is done. If several match, the choice is arbitrary.
 	Rd(ctx context.Context, p Pattern) (Tuple, error)
-	// In is Rd, but withdraws the tuple. A tuple is withdrawn by one caller.
+	// In is Rd, but withdraws the tuple. A tuple is withdrawn by one caller. If
+	// the only ones that match were published on another machine, a Space may
+	// return ErrElsewhere.
 	In(ctx context.Context, p Pattern) (Tuple, error)
 	// Since returns, oldest first, the matching tuples added after c and still
 	// in the space, with the cursor to use next time. It never waits. The zero
@@ -26,6 +29,9 @@ type Space interface {
 	// which makes "what is new?" impossible to ask.
 	Since(ctx context.Context, p Pattern, c Cursor) ([]Tuple, Cursor, error)
 }
+
+// ErrElsewhere means that a tuple can only be withdrawn where it was published.
+var ErrElsewhere = errors.New("publié sur une autre machine : il ne peut être retiré que là-bas")
 
 // Cursor is a position in a Space. Only the Space that made it can read it.
 type Cursor string

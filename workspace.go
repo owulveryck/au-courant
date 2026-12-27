@@ -13,6 +13,7 @@ import (
 	"github.com/owulveryck/au-courant/adapter/claude"
 	"github.com/owulveryck/au-courant/adapter/command"
 	"github.com/owulveryck/au-courant/adapter/file"
+	"github.com/owulveryck/au-courant/adapter/gitshare"
 	"github.com/owulveryck/au-courant/adapter/local"
 	"github.com/owulveryck/au-courant/core"
 )
@@ -23,8 +24,10 @@ const configName = ".au-courant.json"
 // space, or any directory with a configuration file.
 type workspace struct {
 	root, branch string
+	git          bool
 	core         *core.Core
 	opened       core.SpaceSubjects
+	share        *gitshare.Share // nil if the space cannot be shared
 }
 
 // openWorkspace finds the workspace of dir and plugs the adapters into the
@@ -44,6 +47,7 @@ func openWorkspace(ctx context.Context, dir string) (*workspace, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.share = sharing(private, space, w.git)
 	w.opened = core.SpaceSubjects{Space: space}
 	sources := core.Sources{file.Subjects(filepath.Join(w.root, configName)), w.opened}
 	if cmd := os.Getenv("AUCOURANT_SUBJECTS"); cmd != "" {
@@ -78,7 +82,7 @@ func locate(ctx context.Context, dir string) (*workspace, string, error) {
 			if !ok {
 				branch, _ = git("symbolic-ref", "--short", "HEAD") // none if detached
 			}
-			return &workspace{root: at[0], branch: branch}, filepath.Join(at[1], "au-courant"), nil
+			return &workspace{root: at[0], branch: branch, git: true}, filepath.Join(at[1], "au-courant"), nil
 		}
 	}
 	root, err := filepath.Abs(dir)

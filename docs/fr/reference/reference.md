@@ -18,7 +18,7 @@ Une décision a une **référence** de six caractères, calculée sur son conten
 
 Un **signe de vie** est un tuple `("présence", session, heure)`, écrit au plus toutes les 5 minutes par une session qui suit un sujet, et retiré à sa fin. Au bout de 30 minutes sans rien, ses intentions et abonnements sont présentés comme ceux d'une session « inactive depuis… ».
 
-Un sujet ouvert avec `au-courant subject open` est un tuple `("sujet", nom, description)`. Hors de Git, la branche est vide.
+Un sujet ouvert avec `au-courant subject open` est un tuple `("sujet", nom, description)`. S'il vient d'une autre machine, c'est là-bas qu'il se ferme. Hors de Git, la branche est vide.
 
 ## Outils
 
@@ -63,6 +63,10 @@ Un hook peut être tué avant que l'agent ait sa réponse : ce qu'il avait à di
 | `au-courant subject` | Affiche les sujets suivis |
 | `au-courant subject open NOM DESCRIPTION` | Ouvre un sujet |
 | `au-courant subject close NOM` | Ferme un sujet ouvert ainsi ; ce qui en a été dit reste |
+| `au-courant share` | Dit si l'espace est partagé avec d'autres machines, et comment s'est passé le dernier échange |
+| `au-courant share on [--public] [DEPOT]` | Le partage par un dépôt distant de Git : `origin` par défaut. `--public` est exigé si GitHub montre ce dépôt à tout le monde |
+| `au-courant share now` | Envoie et reçoit tout de suite |
+| `au-courant share off` | Arrête, et retire du dépôt distant ce que cette machine partageait |
 | `au-courant eval DOSSIER` | Mesure le classifieur sur `subjects.json` et `exchanges.jsonl` |
 | `au-courant ls` | Affiche ce que les sessions ont dit et fait, et signale les lignes illisibles de l'espace, qui sont ignorées |
 | `au-courant ls décision '?' '?' auth '?' '?'` | Affiche les tuples qui correspondent |

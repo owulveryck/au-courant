@@ -2,7 +2,7 @@
 
 **Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.fr.md)
 
-La commande `au-courant` doit être dans le `PATH`. L'espace fourni relie les sessions d'**une seule machine**. Pour une équipe, il faut [brancher un autre espace](brancher-un-adaptateur.md).
+La commande `au-courant` doit être dans le `PATH`. L'espace relie les sessions d'**une seule machine**, sauf si vous choisissez de [le partager par GitHub](#partager-avec-dautres-machines).
 
 Un dépôt Git convient, mais n'est pas nécessaire : tout dossier avec un fichier `.au-courant.json` suffit, y compris pour ses sous-dossiers.
 
@@ -91,6 +91,25 @@ N'ajoutez pas les mêmes hooks dans `.github/hooks/` : ils seraient lancés deux
 
 Les worktrees d'un même clone partagent l'espace. Pour relier plusieurs clones ou dossiers de la même machine, donnez-leur le même fichier avec `AUCOURANT_SPACE`.
 
+## Partager avec d'autres machines
+
+Le partage passe par le dépôt distant du projet, sur GitHub ou ailleurs. Il est **désactivé par défaut**, et chacun l'active dans son clone :
+
+```sh
+au-courant share on
+```
+
+Il n'y a ni serveur, ni compte à créer : c'est votre accès Git habituel. Il faut pouvoir pousser sur ce dépôt, et y accéder sans que Git pose de question (agent SSH ou identifiants enregistrés).
+
+- **Ce qui part** : tout ce que les sessions disent et font ici, y compris avant l'activation : décisions, intentions, sujets, noms de fichiers et de branches. Vos messages et les réponses des agents ne partent pas.
+- **Qui le lit** : tous ceux qui peuvent lire le dépôt. **Sur un dépôt public, c'est tout le monde** : `au-courant` refuse alors, sauf avec `--public`. La vérification n'a lieu qu'à l'activation, et seulement pour github.com : si vous rendez le dépôt public plus tard, pensez à `share off`.
+- **Où** : une référence par machine, `refs/au-courant/v1/…`, à part des branches et des tags. Elle contient l'état présent, sans historique.
+- **Quand** : une décision ou une intention part tout de suite, le reste toutes les 10 secondes environ. Chacun reçoit au même rythme, et au démarrage d'une session, qui attend cet échange (5 secondes au plus). Un petit processus s'en charge en arrière-plan, et s'arrête après 5 minutes sans action d'un agent.
+- **Vos hooks Git s'appliquent.** Un `pre-push` qui contrôle ce qui sort voit aussi ces envois, et peut les refuser. S'il est lent, il ralentit le partage.
+- **Hors ligne**, le travail continue, et le reste part au retour du réseau. `au-courant share` donne la dernière erreur.
+
+`au-courant share off` retire tout du dépôt distant, et oublie ce qui venait des autres. Ce que quelqu'un a déjà lu ou copié ne se reprend pas, et GitHub peut garder quelque temps un contenu retiré : ne comptez pas dessus pour effacer un secret.
+
 ## Repartir de zéro
 
-L'espace est le fichier `.git/au-courant/space.jsonl`, ou `.au-courant/space.jsonl` hors de Git. Le supprimer efface tout ce que les sessions se sont dit. Fermez-les avant.
+L'espace est le fichier `.git/au-courant/space.jsonl`, ou `.au-courant/space.jsonl` hors de Git. Le supprimer efface tout ce que les sessions se sont dit. Si l'espace est partagé, faites d'abord `au-courant share off`. Fermez-les avant.

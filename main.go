@@ -23,6 +23,10 @@ const usage = `au-courant : ce que font les sessions d'agents, dans un espace de
   au-courant subject               affiche les sujets suivis
   au-courant subject open NOM DESC ouvre un sujet
   au-courant subject close NOM     ferme un sujet ouvert ainsi
+  au-courant share                 dit si l'espace est partagé avec d'autres machines
+  au-courant share on [DEPOT]      le partage par le dépôt Git distant (origin par défaut)
+  au-courant share now             envoie et reçoit tout de suite
+  au-courant share off             arrête, et reprend ce qui a été partagé
   au-courant eval DOSSIER          mesure le classifieur sur des échanges annotés
 
 Un tuple : (genre, session, branche, sujet, texte, heure)
@@ -52,6 +56,8 @@ func main() {
 		err = list(ctx, os.Args[2:])
 	case "subject":
 		err = subject(ctx, os.Args[2:])
+	case "share":
+		err = share(ctx, os.Args[2:], os.Stdout)
 	case "eval":
 		if len(os.Args) != 3 {
 			err = errors.New("usage : au-courant eval DOSSIER")

@@ -18,7 +18,7 @@ A decision has a six-character **reference**, computed from its content. A decis
 
 A **sign of life** is a tuple `("présence", session, time)`, written at most every 5 minutes by a session that follows a subject, and withdrawn when it ends. After 30 minutes without any, its intentions and subscriptions are shown as those of a session "inactive depuis…" (idle for…).
 
-A subject opened with `au-courant subject open` is a tuple `("sujet", name, description)`. Outside Git, the branch is empty.
+A subject opened with `au-courant subject open` is a tuple `("sujet", name, description)`. If it comes from another machine, it is closed there. Outside Git, the branch is empty.
 
 ## Tools
 
@@ -63,6 +63,10 @@ A hook can be killed before the agent gets its answer: what it had to say is the
 | `au-courant subject` | Prints the followed subjects |
 | `au-courant subject open NAME DESCRIPTION` | Opens a subject |
 | `au-courant subject close NAME` | Closes a subject opened this way; what was said about it stays |
+| `au-courant share` | Tells whether the space is shared with other machines, and how the last exchange went |
+| `au-courant share on [--public] [REMOTE]` | Shares it through a Git remote: `origin` by default. `--public` is required if GitHub shows this repository to everyone |
+| `au-courant share now` | Sends and receives at once |
+| `au-courant share off` | Stops, and removes from the remote what this machine shared |
 | `au-courant eval FOLDER` | Measures the classifier on `subjects.json` and `exchanges.jsonl` |
 | `au-courant ls` | Prints what sessions said and did, and reports the lines of the space that cannot be read, which are ignored |
 | `au-courant ls décision '?' '?' auth '?' '?'` | Prints the matching tuples |

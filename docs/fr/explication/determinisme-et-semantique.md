@@ -63,8 +63,10 @@ Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequ
 - **Le milieu d'un très long texte n'est pas lu** par le classifieur : au-delà de 4 000 caractères, il ne reçoit que le début et la fin.
 - **Chaque message attend le classifieur**, environ 2 secondes avec celui qui est fourni, et la fin de la réponse aussi.
 - **Deux sessions peuvent décider en même temps** des choses contraires. Chacune le verra ensuite, aucune ne l'aura évité.
+- **Entre deux machines, une nouvelle met du temps** : une dizaine de secondes en général, si le partage est activé. Qui agit dans l'intervalle ne la connaît pas encore.
 - **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé, et un fichier lu avec `cat` n'abonne pas la session à son sujet.
 - **Après un crash, l'intention reste**, signalée comme inactive au bout de 30 minutes. Une session occupée par une très longue commande est signalée de la même façon.
 - **Une décision ne se périme pas seule.** Si personne n'annonce qu'elle ne vaut plus, elle est toujours transmise, avec sa date.
+- **Le partage fait confiance à ceux qui peuvent écrire dans le dépôt.** Rien ne prouve qu'une décision vient bien de la session qu'elle annonce.
 - **Un tuple est du texte lu par un agent.** Il est présenté comme une information et non une consigne, ce qui réduit le risque de manipulation sans l'éliminer.
 - **Si `au-courant` tombe en panne**, le travail continue sans coordination.

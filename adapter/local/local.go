@@ -15,6 +15,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"syscall"
@@ -42,6 +43,7 @@ type entry struct {
 	Seq   int      `json:"seq,omitempty"` // of the added tuple; alone, the last one given
 	Tuple ts.Tuple `json:"tuple,omitempty"`
 	Gone  int      `json:"gone,omitempty"` // seq of the withdrawn tuple
+	From  string   `json:"from,omitempty"` // the machine that published it, if not this one
 }
 
 func Open(path string) (*Space, error) {
@@ -168,8 +170,8 @@ func (s *Space) open() (*os.File, error) {
 }
 
 // update gives f the tuples present and the last seq, under an exclusive lock,
-// and appends the entry it returns, if any.
-func (s *Space) update(f func(present []entry, last int) *entry) error {
+// and appends the entries it returns.
+func (s *Space) update(f func(present []entry, last int) []entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	file, err := s.open()
@@ -182,24 +184,38 @@ func (s *Space) update(f func(present []entry, last int) *entry) error {
 		return err
 	}
 	present := c.present()
-	e := f(present, c.given())
-	if e == nil {
+	more := f(present, c.given())
+	if len(more) == 0 {
 		return nil
 	}
-	b, err := json.Marshal(e)
-	if err != nil {
-		return err
+	var b bytes.Buffer
+	left, withdrawn := len(present), false
+	for _, e := range more {
+		line, err := json.Marshal(e)
+		if err != nil {
+			return err
+		}
+		b.Write(append(line, '\n'))
+		if e.Gone != 0 {
+			left, withdrawn = left-1, true
+		} else {
+			left++
+		}
 	}
 	if err := file.Truncate(c.end); err != nil {
 		return err
 	}
-	if _, err = file.WriteAt(append(b, '\n'), c.end); err != nil {
+	if _, err = file.WriteAt(b.Bytes(), c.end); err != nil {
 		return err
 	}
-	if e.Gone != 0 {
-		c.gone[e.Gone] = true
-		// The lines of a withdrawn tuple are two: its own, and this kind.
-		if useless := len(c.lines) + 1 - c.damaged - (len(present) - 1); useless > s.slack && (useless > len(c.lines)/2 || s.slack < 0) {
+	if withdrawn {
+		// The next reading would do it, but the rewriting needs it now.
+		if err := c.read(&b); err != nil {
+			s.seen = nil
+			return err
+		}
+		// The lines of a withdrawn tuple are two: its own, and the one that says so.
+		if useless := len(c.lines) - c.damaged - left; useless > s.slack && (useless > len(c.lines)/2 || s.slack < 0) {
 			s.rewrite(c) // if it fails, the file is only longer than it could be
 		}
 	}
@@ -251,7 +267,7 @@ func (s *Space) Out(_ context.Context, t ts.Tuple) error {
 	if len(t) == 0 {
 		return errors.New("empty tuple")
 	}
-	return s.update(func(_ []entry, last int) *entry { return &entry{Seq: last + 1, Tuple: t} })
+	return s.update(func(_ []entry, last int) []entry { return []entry{{Seq: last + 1, Tuple: t}} })
 }
 
 func (s *Space) Rd(ctx context.Context, p ts.Pattern) (ts.Tuple, error) { return s.wait(ctx, p, false) }
@@ -260,18 +276,27 @@ func (s *Space) In(ctx context.Context, p ts.Pattern) (ts.Tuple, error) { return
 func (s *Space) wait(ctx context.Context, p ts.Pattern, withdraw bool) (ts.Tuple, error) {
 	for {
 		var found ts.Tuple
-		err := s.update(func(present []entry, _ int) *entry {
+		elsewhere := false
+		err := s.update(func(present []entry, _ int) []entry {
 			for _, e := range present {
-				if p.Match(e.Tuple) {
+				if !p.Match(e.Tuple) {
+					continue
+				}
+				if !withdraw {
 					found = e.Tuple
-					if withdraw {
-						return &entry{Gone: e.Seq}
-					}
 					return nil
 				}
+				if e.From == "" {
+					found = e.Tuple
+					return []entry{{Gone: e.Seq}}
+				}
+				elsewhere = true
 			}
 			return nil
 		})
+		if err == nil && found == nil && elsewhere {
+			err = ts.ErrElsewhere
+		}
 		if err != nil || found != nil {
 			return found, err
 		}
@@ -292,7 +317,7 @@ func (s *Space) Since(_ context.Context, p ts.Pattern, c ts.Cursor) ([]ts.Tuple,
 		}
 	}
 	var found []ts.Tuple
-	err := s.update(func(present []entry, last int) *entry {
+	err := s.update(func(present []entry, last int) []entry {
 		for _, e := range present {
 			if e.Seq > after && p.Match(e.Tuple) {
 				found = append(found, e.Tuple)
@@ -305,4 +330,67 @@ func (s *Space) Since(_ context.Context, p ts.Pattern, c ts.Cursor) ([]ts.Tuple,
 		return nil, c, err
 	}
 	return found, ts.Cursor(strconv.Itoa(after)), nil
+}
+
+// Own returns what was published on this machine and still stands, oldest first.
+func (s *Space) Own() ([]ts.Tuple, error) {
+	var own []ts.Tuple
+	err := s.update(func(present []entry, _ int) []entry {
+		for _, e := range present {
+			if e.From == "" {
+				own = append(own, e.Tuple)
+			}
+		}
+		return nil
+	})
+	return own, err
+}
+
+// Origins returns the other machines that tuples come from.
+func (s *Space) Origins() ([]string, error) {
+	var all []string
+	err := s.update(func(present []entry, _ int) []entry {
+		for _, e := range present {
+			if e.From != "" && !slices.Contains(all, e.From) {
+				all = append(all, e.From)
+			}
+		}
+		return nil
+	})
+	return all, err
+}
+
+// Mirror makes the space hold exactly these tuples of another machine. What is
+// already there stays as it is: only the rest is new to the sessions here.
+func (s *Space) Mirror(origin string, tuples []ts.Tuple) error {
+	if origin == "" {
+		return errors.New("a mirror needs an origin")
+	}
+	return s.update(func(present []entry, last int) []entry {
+		had := map[string][]int{}
+		for _, e := range present {
+			if e.From == origin {
+				k := e.Tuple.String()
+				had[k] = append(had[k], e.Seq)
+			}
+		}
+		var more []entry
+		for _, t := range tuples {
+			if len(t) == 0 {
+				continue
+			}
+			if k := t.String(); len(had[k]) > 0 {
+				had[k] = had[k][1:]
+				continue
+			}
+			last++
+			more = append(more, entry{Seq: last, Tuple: t, From: origin})
+		}
+		for _, e := range present {
+			if e.From == origin && slices.Contains(had[e.Tuple.String()], e.Seq) {
+				more = append(more, entry{Gone: e.Seq})
+			}
+		}
+		return more
+	})
 }

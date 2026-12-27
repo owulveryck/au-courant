@@ -2,7 +2,7 @@
 
 [Français](../../fr/guides/installer-dans-un-depot.md) · **English** · [README](../../../README.md)
 
-The `au-courant` command must be in the `PATH`. The space provided links the sessions of **a single machine**. For a team, you need to [plug in another space](plug-in-an-adapter.md).
+The `au-courant` command must be in the `PATH`. The space links the sessions of **a single machine**, unless you choose to [share it through GitHub](#share-with-other-machines).
 
 A Git repository is fine, but not required: any folder with a `.au-courant.json` file will do, including its subfolders.
 
@@ -91,6 +91,25 @@ At each message, the text you write, then the agent's answer, are sent to the cl
 
 The worktrees of one clone share the space. To link several clones or folders on the same machine, give them the same file with `AUCOURANT_SPACE`.
 
+## Share with other machines
+
+Sharing goes through the project's remote repository, on GitHub or elsewhere. It is **off by default**, and everyone turns it on in their own clone:
+
+```sh
+au-courant share on
+```
+
+There is no server, and no account to create: it uses your usual Git access. You must be able to push to this repository, and to reach it without Git asking anything (SSH agent or saved credentials).
+
+- **What leaves**: everything that sessions say and do here, including before you turned it on: decisions, intentions, subjects, names of files and branches. Your messages and the agents' answers do not leave.
+- **Who reads it**: everyone who can read the repository. **If it is public, that means anyone**: `au-courant` then refuses, unless you add `--public`. This is only checked when you turn sharing on, and only for github.com: if you make the repository public later, think of `share off`.
+- **Where**: one ref per machine, `refs/au-courant/v1/…`, apart from branches and tags. It holds the present state, without history.
+- **When**: a decision or an intention leaves at once, the rest about every 10 seconds. Everyone receives at the same pace, and when a session starts, which waits for this exchange (5 seconds at most). A small background process takes care of it, and stops after 5 minutes without any action from an agent.
+- **Your Git hooks apply.** A `pre-push` that checks what goes out also sees these, and may refuse them. If it is slow, it slows the sharing down.
+- **Offline**, work goes on, and the rest leaves when the network is back. `au-courant share` shows the last error.
+
+`au-courant share off` removes everything from the remote, and forgets what came from others. What someone has already read or copied cannot be taken back, and GitHub may keep removed content for some time: do not rely on it to erase a secret.
+
 ## Start afresh
 
-The space is the file `.git/au-courant/space.jsonl`, or `.au-courant/space.jsonl` outside Git. Deleting it erases everything the sessions told each other. Close them first.
+The space is the file `.git/au-courant/space.jsonl`, or `.au-courant/space.jsonl` outside Git. Deleting it erases everything the sessions told each other. If the space is shared, run `au-courant share off` first. Close them first.

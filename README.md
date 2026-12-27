@@ -6,6 +6,26 @@
 
 Your AI agents each work in their own bubble. What one session decides, the others find out at the PR, once the work is done. `au-courant` carries decisions from one session to the others while they can still use them, for code or any other working conversation.
 
+## The problem: staying in sync without stopping
+
+With agents, one person can go from the idea to the release. Work moves faster than the moments set aside to align it: between two dailies, an agent has time to build a whole feature on a decision that no longer holds. And telling people is not enough, if each of them must then repeat it to their agents.
+
+**In agile, the team stops to synchronise. Here, it synchronises while working.**
+
+| | Agile team | Product builders with `au-courant` |
+|---|---|---|
+| **Who does what** | Roles that hand over to each other | Everyone goes from the idea to the release with their agents |
+| **When a decision travels** | At the next ritual, or in a channel | At the next action of the sessions concerned |
+| **Who receives it** | People, who must carry it over into their work | Agents, where the work is done |
+| **Who is disturbed** | Everyone, at a set time | Those whose work no longer holds; the others are informed |
+| **Where the memory is** | Tickets, minutes, people's heads | The decisions in force, with their author and date |
+| **When a gap is noticed** | At the review, in acceptance testing or at the customer's | During production |
+| **The cost of coordination** | Meeting time, which grows with the team | Mostly noise, if the sorting is poor |
+
+> **This table describes the target.** Today, an unread decision holds back once every session that follows the subject, without telling apart those whose work it really contradicts. And the effect on a real team remains to be tested.
+
+[What it changes in a team, and what it does not replace](#what-it-changes-in-a-team).
+
 ## Quickstart
 
 You need Go, tmux, and [Claude Code](https://code.claude.com/docs) signed in.
@@ -48,7 +68,7 @@ To use it on your own project: [install it](#install).
 - **No noise.** A session only hears about the subjects it is working on.
 - **No free-for-all.** The model never writes to the shared space: it picks from a closed list or fills in a form, and code does the rest.
 
-> **Prototype.** The space provided is a local file: it links the sessions of a single machine. Messages shown to the agent are in French.
+> **Prototype.** The space is a local file, which links the sessions of one machine. As an option, `au-courant share on` [shares it with other machines](docs/en/how-to/install-in-a-repository.md#share-with-other-machines) through the project's GitHub repository. Messages shown to the agent are in French.
 
 ## Does it work?
 
@@ -68,6 +88,24 @@ The scene of `make demo-full`: Alice in Claude Code, Bob in GitHub Copilot CLI.
 [![Recording of the demo. On the left, Alice decides in Claude Code that the au-courant demo will be live, in 3 minutes, without slides. On the right, Bob asks GitHub Copilot CLI whether the invitation is still right: the agent corrects it, with what comes from Alice in bold. Alice then changes the length to 5 minutes, and the final invitation follows. Below, the classifier and the tuple space, where the replaced decision is greyed out.](docs/assets/demo-claude-copilot.en.webp)](docs/assets/demo-claude-copilot.en.webm)
 
 *2 min 10, no sound. Click for the full video.*
+
+## What it changes in a team
+
+Agile keeps its principles: small steps, frequent feedback, adaptation. It is its **synchronisation rituals** that become partly unnecessary.
+
+**Day to day:**
+
+- **The daily loses its status update.** It remains useful for blockers and for helping each other.
+- **The ticket is no longer the main carrier of information.** The decision is.
+- **Changing your mind costs less**, because you correct before everything is built.
+- **Deciding becomes a more visible act.** You need to know who can settle what.
+
+**What it does not replace:**
+
+- **Direction**: where you are going, and why.
+- **Disagreement**: a decision passed on is not a decision accepted.
+- **User feedback**: perfectly in sync, a team can still build the wrong product together.
+- **Trust and learning**, which come from talking to each other.
 
 ## Install
 
@@ -111,7 +149,7 @@ The core knows nothing of Claude Code, Git or files. Your tickets can provide th
 | Where agents work | In the cloud, started by an orchestrator | In everyone's usual session |
 | Method | AI-DLC, from requirements to PR, with human approvals | None imposed |
 | What passes from one piece of work to another | Team knowledge, supplied when a stage starts | Decisions, passed on at the next message or action |
-| Scope today | A team | A single machine |
+| Scope today | A team | One machine; several, as an option, through the Git repository |
 
 **Choose AI-DLC** to have a team and its agents work in a shared framework, with approvals, traceability and cost tracking. **Choose au-courant** to keep independent sessions informed while they work, without changing tools.
 

@@ -148,11 +148,12 @@ func replace(ctx context.Context, space ts.Space, p ts.Pattern, t ts.Tuple) erro
 
 // withdraw takes away n tuples that match p, which only this session writes.
 func withdraw(ctx context.Context, space ts.Space, p ts.Pattern, n int) error {
-	// Another hook of the session may be doing the same: never wait for long.
+	// Another hook of the session may be doing the same: never wait for long. And
+	// a session that edits several clones publishes in each of them.
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	for range n {
-		if _, err := space.In(ctx, p); errors.Is(err, context.DeadlineExceeded) {
+		if _, err := space.In(ctx, p); errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ts.ErrElsewhere) {
 			return nil
 		} else if err != nil {
 			return err

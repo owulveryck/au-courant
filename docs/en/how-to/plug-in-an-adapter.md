@@ -110,6 +110,8 @@ type Space interface {
 - **`Since` misses nothing and repeats nothing.** This is the tricky part: if two writes cross, a tuple must never appear *before* a cursor already returned. A sequence number assigned at write time is not enough if numbers become visible out of order. Neither is a clock.
 - **`Since` does not wait**: it is called at every action of the agent, so it must also be fast.
 
+`ErrElsewhere` is the only exception allowed: a distributed space may refuse to give `In` a tuple published on another machine. This is what [sharing through GitHub](install-in-a-repository.md#share-with-other-machines) does, which may be all you need.
+
 ### Check it
 
 `spacetest` checks these promises. In your package's tests:

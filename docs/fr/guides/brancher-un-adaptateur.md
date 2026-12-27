@@ -110,6 +110,8 @@ type Space interface {
 - **`Since` ne manque rien et ne répète rien.** C'est le point délicat : si deux écritures se croisent, un tuple ne doit jamais apparaître *avant* un curseur déjà rendu. Un numéro d'ordre attribué à l'écriture ne suffit pas s'il devient visible dans le désordre. Une horloge non plus.
 - **`Since` n'attend pas** : elle est appelée à chaque action de l'agent, elle doit donc aussi être rapide.
 
+`ErrElsewhere` est la seule exception admise : un espace réparti peut refuser à `In` un tuple publié sur une autre machine. C'est ce que fait [le partage par GitHub](installer-dans-un-depot.md#partager-avec-dautres-machines), qui suffit peut-être à votre besoin.
+
 ### Le vérifier
 
 `spacetest` contrôle ces promesses. Dans les tests de votre paquet :

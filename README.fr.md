@@ -6,6 +6,26 @@
 
 Vos agents IA travaillent chacun dans leur bulle. Ce qu'une session décide, les autres le découvrent à la PR, une fois le travail fait. `au-courant` transmet les décisions d'une session aux autres tant qu'elles peuvent encore en tenir compte, pour du code ou toute autre conversation de travail.
 
+## Le problème : se synchroniser sans s'arrêter
+
+Avec des agents, une même personne peut aller de l'idée à la mise en ligne. Le travail avance plus vite que les moments prévus pour l'accorder : entre deux dailys, un agent a le temps de construire toute une fonctionnalité sur une décision qui ne vaut plus. Et prévenir les personnes ne suffit pas, si chacune doit ensuite le répéter à ses agents.
+
+**En agile, l'équipe s'arrête pour se synchroniser. Ici, elle se synchronise en travaillant.**
+
+| | Équipe agile | Product builders avec `au-courant` |
+|---|---|---|
+| **Qui fait quoi** | Des rôles qui se passent le relais | Chacun va de l'idée à la mise en ligne avec ses agents |
+| **Quand une décision circule** | Au prochain rituel, ou dans un canal | À la prochaine action des sessions concernées |
+| **Qui la reçoit** | Des personnes, qui doivent la reporter dans leur travail | Les agents, là où le travail se fait |
+| **Qui est dérangé** | Tout le monde, à heure fixe | Ceux dont le travail ne tient plus ; les autres sont informés |
+| **Où est la mémoire** | Tickets, comptes rendus, têtes | Les décisions en vigueur, avec leur auteur et leur date |
+| **Quand on voit un écart** | À la revue, à la recette ou chez le client | Pendant la production |
+| **Le coût de coordination** | Du temps de réunion, qui augmente avec l'équipe | Surtout du bruit, si le tri est mauvais |
+
+> **Ce tableau décrit la cible.** Aujourd'hui, une décision non lue retient une fois toutes les sessions qui suivent le sujet, sans distinguer celles dont le travail est vraiment contredit. Et l'effet sur une vraie équipe reste à vérifier.
+
+[Ce que ça change dans une équipe, et ce que ça ne remplace pas](#ce-que-ça-change-dans-une-équipe).
+
 ## Démarrage rapide
 
 Il faut Go, tmux et [Claude Code](https://code.claude.com/docs) connecté.
@@ -48,7 +68,7 @@ Pour l'utiliser sur votre projet : [l'installer](#installer).
 - **Pas de bruit.** Une session n'entend parler que des sujets sur lesquels elle travaille.
 - **Pas de désordre.** Le modèle n'écrit jamais dans l'espace partagé : il choisit dans une liste fermée ou remplit un formulaire, et le code fait le reste.
 
-> **Prototype.** L'espace fourni est un fichier local : il relie les sessions d'une seule machine.
+> **Prototype.** L'espace est un fichier local, qui relie les sessions d'une même machine. En option, `au-courant share on` le [partage avec d'autres machines](docs/fr/guides/installer-dans-un-depot.md#partager-avec-dautres-machines) par le dépôt GitHub du projet.
 
 ## Est-ce que ça marche ?
 
@@ -68,6 +88,24 @@ La scène de `make demo-full` : Alice dans Claude Code, Bob dans GitHub Copilot 
 [![Enregistrement de la démo. À gauche, Alice décide dans Claude Code que la démo d'au-courant se fera en direct, en 3 minutes, sans diaporama. À droite, Bob demande à GitHub Copilot CLI si l'invitation est toujours juste : l'agent la corrige, avec en gras ce qui vient d'Alice. Alice passe ensuite la durée à 5 minutes, et l'invitation finale en tient compte. En dessous, le classifieur et l'espace de tuples, où les décisions remplacées sont grisées.](docs/assets/demo-claude-copilot.fr.webp)](docs/assets/demo-claude-copilot.fr.webm)
 
 *2 min 20, sans son. Cliquez pour la vidéo complète.*
+
+## Ce que ça change dans une équipe
+
+L'agile garde ses principes : les petits pas, les retours fréquents, l'adaptation. Ce sont ses **rituels de synchronisation** qui deviennent en partie inutiles.
+
+**Au quotidien :**
+
+- **Le daily perd sa partie « état des lieux ».** Il reste utile pour les blocages et l'entraide.
+- **Le ticket n'est plus le principal véhicule de l'information.** La décision le devient.
+- **Changer d'avis coûte moins cher**, car on corrige avant d'avoir tout construit.
+- **Décider devient un acte plus visible.** Il faut savoir qui peut trancher quoi.
+
+**Ce que ça ne remplace pas :**
+
+- **La direction** : où l'on va, et pourquoi.
+- **Le désaccord** : une décision transmise n'est pas une décision acceptée.
+- **Le retour des utilisateurs** : bien synchronisés, on peut construire ensemble le mauvais produit.
+- **La confiance et l'apprentissage**, qui naissent en se parlant.
 
 ## Installer
 
@@ -111,7 +149,7 @@ Le cœur ne connaît ni Claude Code, ni Git, ni les fichiers. Vos tickets peuven
 | Où travaillent les agents | Dans le cloud, lancés par un orchestrateur | Dans la session habituelle de chacun |
 | Méthode | AI-DLC, des exigences à la PR, avec validations humaines | Aucune imposée |
 | Ce qui passe d'un travail à l'autre | Des connaissances d'équipe, fournies au lancement d'une étape | Des décisions, transmises au message ou à l'action qui suit |
-| Portée aujourd'hui | Une équipe | Une seule machine |
+| Portée aujourd'hui | Une équipe | Une machine ; plusieurs, en option, par le dépôt Git |
 
 **Choisissez AI-DLC** pour faire travailler une équipe et ses agents dans un cadre commun, avec validations, traçabilité et suivi des coûts. **Choisissez au-courant** pour que des sessions indépendantes se tiennent informées pendant qu'elles travaillent, sans changer d'outil.
 

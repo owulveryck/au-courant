@@ -160,7 +160,17 @@ func handle(ctx context.Context, in hookInput) (say string, delivered func() err
 		return "", nil, err
 	}
 	s := core.Session{ID: in.SessionID, Branch: w.branch}
+	var behind error
+	if in.Event == "SessionStart" {
+		behind = w.catchUp(ctx)
+	}
 	say, err = w.happens(ctx, s, in, file)
+	if w.share != nil {
+		behind = errors.Join(behind, w.share.Wake(in.declares() != ""))
+	}
+	if err == nil {
+		err = behind // worth telling the person, never worth hiding a refusal
+	}
 	var no core.Refusal
 	if say != "" || errors.As(err, &no) { // a failure alone tells no news
 		delivered = func() error { return w.core.Delivered(s) }

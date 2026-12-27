@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -191,6 +192,70 @@ func TestFileStartedAgain(t *testing.T) {
 	is("emptied", 0)
 	out(other, "a longer word than before", "g", "h")
 	is("and longer", 3)
+}
+
+// Whatever another machine had and has, the mirror shows it exactly, new things
+// are new to a cursor, and nothing of this machine moves.
+func TestMirror(t *testing.T) {
+	ctx := t.Context()
+	s, _ := Open(filepath.Join(t.TempDir(), "space.jsonl"))
+	s.slack = 5 // rewritten often
+	if err := s.Out(ctx, ts.Tuple{"mine"}); err != nil {
+		t.Fatal(err)
+	}
+	r := rand.New(rand.NewPCG(1, 2))
+	var before []string
+	_, cursor, err := s.Since(ctx, ts.Pattern{ts.String}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 200 {
+		var now []string
+		var tuples []ts.Tuple
+		for range r.IntN(6) {
+			w := string(rune('a' + r.IntN(5)))
+			now, tuples = append(now, w), append(tuples, ts.Tuple{w})
+		}
+		if err := s.Mirror("other", tuples); err != nil {
+			t.Fatal(err)
+		}
+		fresh, next, err := s.Since(ctx, ts.Pattern{ts.String}, cursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cursor = next
+		added := slices.Clone(now)
+		for _, w := range before {
+			if i := slices.Index(added, w); i >= 0 {
+				added = slices.Delete(added, i, i+1)
+			}
+		}
+		if len(fresh) != len(added) {
+			t.Fatalf("%v then %v: new %v", before, now, fresh)
+		}
+		all, _, err := s.Since(ctx, ts.Pattern{ts.String}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, u := range all {
+			got = append(got, u[0].(string))
+		}
+		slices.Sort(got)
+		if want := append(slices.Clone(now), "mine"); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+		before = now
+	}
+	if own, err := s.Own(); err != nil || len(own) != 1 {
+		t.Error(own, err)
+	}
+	if err := s.Mirror("other", []ts.Tuple{{"theirs"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.In(ctx, ts.Pattern{"theirs"}); !errors.Is(err, ts.ErrElsewhere) {
+		t.Error(err)
+	}
 }
 
 // Whatever the file holds, what is published in it is found, by those who
