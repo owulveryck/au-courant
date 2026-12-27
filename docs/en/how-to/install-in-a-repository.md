@@ -85,7 +85,7 @@ Do not add the same hooks to `.github/hooks/`: they would run twice.
 
 ## What goes to the classifier
 
-At each message, the text you write, then the agent's answer, are sent to the classifier (4,000 characters at most for each). With `claude`, they go to the same provider as the session. With an external program, it is up to you to know where it sends them. Only the subject and the declared sentences enter the space.
+At each message, the text you write, then the agent's answer, are sent to the classifier (4,000 characters at most for each: of a longer text, only the beginning and the end). With `claude`, they go to the same provider as the session. With an external program, it is up to you to know where it sends them. Only the subject and the declared sentences enter the space.
 
 ## Several copies of the repository
 

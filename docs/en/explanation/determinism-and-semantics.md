@@ -60,6 +60,7 @@ An edit is held back in two cases: the file depends on a subject for which the a
 - **You cannot interrupt an LLM.** A session hears the news at its next action, or at the latest before it ends its answer: a decision it has not read holds it back once. If it is idle, it hears it at the next message.
 - **A decision outside the list reaches nobody.** If the classifier spots it, the person is told and may open a subject; none ever opens by itself, and the decision still has to be announced.
 - **A message too short to be understood alone**, like "yes, do it", only subscribes at the end of the answer, when the whole exchange is read again. Until then, the agent works without the news of the subject.
+- **The middle of a very long text is not read** by the classifier: beyond 4,000 characters, it only gets the beginning and the end.
 - **Each message waits for the classifier**, about 2 seconds with the one provided, and so does the end of the answer.
 - **Two sessions can decide** opposite things at the same time. Each will see it afterwards, neither will have avoided it.
 - **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported, and a file read with `cat` does not subscribe the session to its subject.

@@ -60,6 +60,7 @@ Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequ
 - **On n'interrompt pas un LLM.** Une session apprend une nouvelle à son action suivante, ou au plus tard avant de finir sa réponse : une décision qu'elle n'a pas lue la retient une fois. Si elle est inactive, elle l'apprend au prochain message.
 - **Une décision hors de la liste n'atteint personne.** Si le classifieur la repère, la personne est prévenue et peut ouvrir un sujet ; il ne s'ouvre jamais tout seul, et la décision reste à annoncer.
 - **Un message trop court pour être compris seul**, comme « oui, fais-le », n'abonne qu'à la fin de la réponse, quand l'échange entier est relu. D'ici là, l'agent travaille sans les nouvelles du sujet.
+- **Le milieu d'un très long texte n'est pas lu** par le classifieur : au-delà de 4 000 caractères, il ne reçoit que le début et la fin.
 - **Chaque message attend le classifieur**, environ 2 secondes avec celui qui est fourni, et la fin de la réponse aussi.
 - **Deux sessions peuvent décider en même temps** des choses contraires. Chacune le verra ensuite, aucune ne l'aura évité.
 - **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé, et un fichier lu avec `cat` n'abonne pas la session à son sujet.

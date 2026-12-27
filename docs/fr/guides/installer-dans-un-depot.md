@@ -85,7 +85,7 @@ N'ajoutez pas les mêmes hooks dans `.github/hooks/` : ils seraient lancés deux
 
 ## Ce qui part vers le classifieur
 
-À chaque message, le texte que vous écrivez, puis la réponse de l'agent, sont envoyés au classifieur (4 000 caractères au plus pour chacun). Avec `claude`, ils vont au même fournisseur que la session. Avec un programme externe, c'est à vous de savoir où il les envoie. Dans l'espace, seuls entrent le sujet et les phrases déclarées.
+À chaque message, le texte que vous écrivez, puis la réponse de l'agent, sont envoyés au classifieur (4 000 caractères au plus pour chacun : d'un texte plus long, seulement le début et la fin). Avec `claude`, ils vont au même fournisseur que la session. Avec un programme externe, c'est à vous de savoir où il les envoie. Dans l'espace, seuls entrent le sujet et les phrases déclarées.
 
 ## Plusieurs copies du dépôt
 

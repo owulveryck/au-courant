@@ -143,7 +143,7 @@ func (c *Core) classify(ctx context.Context, e Exchange) (Verdict, error) {
 // Classify calls a classifier on a reasonable length of text, and refuses an
 // answer outside the list.
 func Classify(ctx context.Context, by Classifier, e Exchange, among []Subject) (Verdict, error) {
-	e.User, e.Assistant = head(e.User), head(e.Assistant)
+	e.User, e.Assistant = excerpt(e.User), excerpt(e.Assistant)
 	v, err := by.Classify(ctx, e, among)
 	if err != nil {
 		return Verdict{}, fmt.Errorf("classifieur : %w", err)
@@ -156,12 +156,17 @@ func Classify(ctx context.Context, by Classifier, e Exchange, among []Subject) (
 	return v, nil
 }
 
-func head(text string) string {
-	const limit = 4000
-	if r := []rune(text); len(r) > limit {
-		return string(r[:limit])
+// excerpt keeps the beginning and the end of a long text, where what is settled
+// is most often said, and marks the cut.
+func excerpt(text string) string {
+	const limit, cut = 4000, "\n[…]\n"
+	r := []rune(text)
+	if len(r) <= limit {
+		return text
 	}
-	return text
+	kept := limit - len([]rune(cut))
+	first := kept / 2
+	return string(r[:first]) + cut + string(r[len(r)-(kept-first):])
 }
 
 // BeforeEdit holds an edit back in two cases: the file depends on a subject for
