@@ -40,7 +40,11 @@ Il faut environ une minute, et Go, tmux et Claude Code connecté : les appels co
 
 `Ctrl-q` quitte et efface le dossier. Claude Code garde son historique habituel des deux sessions, et se souvient que le dossier était de confiance. `make demo-auto` fait la même chose sans l'interface : rien à accepter, et tous les hooks affichés.
 
-**Deux agents de marques différentes.** `make demo-mixte` place Alice dans Claude Code et Bob dans [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), sur le même espace. Chacun demande s'il peut faire confiance au dossier ; les appels de Bob comptent dans votre abonnement Copilot. [Voir la vidéo](docs/assets/demo-claude-copilot.fr.webm).
+**Deux agents de marques différentes.** `make demo-mixte` place Alice dans Claude Code et Bob dans [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), sur le même espace. Chacun demande s'il peut faire confiance au dossier ; les appels de Bob comptent dans votre abonnement Copilot.
+
+[![Enregistrement de la démo mixte. À gauche, Alice décide dans Claude Code que l'on se connecte avec son compte GitHub. À droite, l'agent de Bob, dans GitHub Copilot CLI, avait écrit un message d'accueil avec un mot de passe d'équipe ; au message suivant de Bob, il le corrige et cite la décision. En dessous, le classifieur et l'espace de tuples.](docs/assets/demo-claude-copilot.fr.webp)](docs/assets/demo-claude-copilot.fr.webm)
+
+*50 s, sans son. Cliquez pour la vidéo complète.*
 
 **L'installer :**
 
@@ -80,3 +84,7 @@ Le cœur ne connaît ni Claude Code, ni Git, ni les fichiers. Vos tickets peuven
 - **Faire** : [Installer dans un dépôt](docs/fr/guides/installer-dans-un-depot.md) · [Brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md)
 - **Consulter** : [Tuples, outils, hooks et configuration](docs/fr/reference/reference.md)
 - **Comprendre** : [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md) · [Les premiers essais](docs/fr/explication/premier-essai.md)
+
+## Licence
+
+[MIT](LICENSE)

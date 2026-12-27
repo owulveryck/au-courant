@@ -40,7 +40,11 @@ It takes about a minute, and needs Go, tmux, and Claude Code signed in: the call
 
 `Ctrl-q` quits and erases the folder. Claude Code keeps its usual history of both sessions, and remembers that the folder was trusted. `make demo-auto` does the same without the interface: nothing to accept, and every hook shown.
 
-**Two agents of different makes.** `make demo-mixed` puts Alice in Claude Code and Bob in [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), on the same space. Each asks whether to trust the folder; Bob's calls count towards your Copilot plan. [Watch the video](docs/assets/demo-claude-copilot.en.webm).
+**Two agents of different makes.** `make demo-mixed` puts Alice in Claude Code and Bob in [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), on the same space. Each asks whether to trust the folder; Bob's calls count towards your Copilot plan.
+
+[![Recording of the mixed demo. On the left, Alice decides in Claude Code that people sign in with their GitHub account. On the right, Bob's agent, in GitHub Copilot CLI, had written a welcome message with a team password; at Bob's next message, it corrects it and mentions the decision. Below, the classifier and the tuple space.](docs/assets/demo-claude-copilot.en.webp)](docs/assets/demo-claude-copilot.en.webm)
+
+*50 s, no sound. Click for the full video.*
 
 **Install it:**
 
@@ -80,3 +84,7 @@ The core knows nothing of Claude Code, Git or files. Your tickets can provide th
 - **Do**: [Install in a repository](docs/en/how-to/install-in-a-repository.md) · [Plug in an adapter](docs/en/how-to/plug-in-an-adapter.md)
 - **Look up**: [Tuples, tools, hooks and configuration](docs/en/reference/reference.md)
 - **Understand**: [Determinism and semantics](docs/en/explanation/determinism-and-semantics.md) · [The first trials](docs/en/explanation/first-trial.md)
+
+## Licence
+
+[MIT](LICENSE)
