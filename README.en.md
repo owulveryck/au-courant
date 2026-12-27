@@ -1,8 +1,8 @@
-# llm-linda
+# au-courant
 
 [Français](README.md) · **English**
 
-Sharing context between agents' working sessions: what one decides, the others learn in time. For code, or for any other working conversation.
+Keeping your agents' sessions *au courant* of what the others are doing: what one decides, the others learn in time. For code, or for any other working conversation.
 
 > Prototype. The space provided is a throwaway local file: it links the sessions of a single machine. Messages shown to the agent are in French.
 
@@ -20,7 +20,7 @@ Asking agents to "remember to tell the others" is not enough: one omission is al
 
 An example with code, without then with the project:
 
-![Animation. Without llm-linda: Alice's agent renames Lookup to Parse, Bob's agent does not know and calls Lookup; once the branches are put together, the code does not compile. With llm-linda: the decision is published in a shared space, a hook shows it to Bob's agent before it writes, it calls Parse, and the code compiles.](docs/assets/principe.en.svg)
+![Animation. Without au-courant: Alice's agent renames Lookup to Parse, Bob's agent does not know and calls Lookup; once the branches are put together, the code does not compile. With au-courant: the decision is published in a shared space, a hook shows it to Bob's agent before it writes, it calls Parse, and the code compiles.](docs/assets/principe.en.svg)
 
 ## Why this could be a solution
 
@@ -32,7 +32,7 @@ The aim is to get **the right information, into the right context, at the right 
 | What **enters** the others'? | Only what concerns the subjects they talk about |
 | **When?** | At the agent's next message or next action |
 
-The idea comes from Linda, a coordination language from the 1980s. Participants do not send messages: they publish *tuples* in a shared space, and everyone finds there what concerns them. Nobody needs to know whom to warn, or to be present at the same time.
+The idea comes from [Linda](https://blog.owulveryck.info/2017/02/03/linda-31yo-with-5-starving-philosophers....html), a coordination language from the 1980s. Participants do not send messages: they publish *tuples* in a shared space, and everyone finds there what concerns them. Nobody needs to know whom to warn, or to be present at the same time.
 
 ## How it works
 
@@ -57,7 +57,7 @@ Details are in [Determinism and semantics](docs/en/explanation/determinism-and-s
 
 ## Architecture
 
-![Hexagonal architecture. In the centre, the core holds the rules. On the left, what calls it: Claude Code hooks, MCP form, linda command. On the right, four ports and their adapters: the space, the classifier, the subject source and the session memory.](docs/assets/architecture.en.svg)
+![Hexagonal architecture. In the centre, the core holds the rules. On the left, what calls it: Claude Code hooks, MCP form, au-courant command. On the right, four ports and their adapters: the space, the classifier, the subject source and the session memory.](docs/assets/architecture.en.svg)
 
 - **The core** (`core/`) holds the rules: subscribe, publish, warn, hold back. It knows nothing of Claude Code, Git or files.
 - **Hooks** are the way in. Claude Code runs them at each step of a session; they translate the event for the core.
@@ -73,7 +73,7 @@ To plug in your own: [Plug in an adapter](docs/en/how-to/plug-in-an-adapter.md).
 
 | | Bob's agent plans for |
 |---|---|
-| Without llm-linda (1 run) | A release on 12 January |
+| Without au-courant (1 run) | A release on 12 January |
 | With (3 runs out of 3) | A release on 16 March, explaining why |
 
 **The classifier**, on 56 invented exchanges in French: 48 subjects found out of 51, one subject too many, 24 alerts all justified, one announcement missed. A call takes about 2 seconds.

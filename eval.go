@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owulveryck/llm-linda/adapter/file"
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/adapter/file"
+	"github.com/owulveryck/au-courant/core"
 )
 
 // evaluate measures a classifier on dir/exchanges.jsonl, with the subjects of
@@ -22,7 +22,7 @@ import (
 // person's words alone, for subscriptions, then whole, for announcements.
 func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer) error {
 	if by == nil {
-		return errors.New("LINDA_CLASSIFIER n'est pas défini")
+		return errors.New("AUCOURANT_CLASSIFIER n'est pas défini")
 	}
 	subjects, err := file.Subjects(filepath.Join(dir, "subjects.json")).Subjects(ctx)
 	if err != nil {

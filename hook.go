@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owulveryck/llm-linda/adapter/command"
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/adapter/command"
+	"github.com/owulveryck/au-courant/core"
 )
 
 type hookInput struct {
@@ -30,7 +30,7 @@ type hookInput struct {
 const patience = 12 * time.Second
 
 // runHook handles one Claude Code event. Exit code 2 holds the model back and
-// tells it why; 1 reports a failure of linda itself, which never stops the work.
+// tells it why; 1 reports a failure of au-courant itself, which never stops the work.
 func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int {
 	if os.Getenv(command.NestedEnv) != "" {
 		return 0
@@ -52,12 +52,12 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 		fmt.Fprintln(stderr, no)
 		return 2
 	case err != nil && say == "":
-		fmt.Fprintln(stderr, "linda :", err)
+		fmt.Fprintln(stderr, "au-courant :", err)
 		return 1
 	case say != "":
 		msg := map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": in.Event, "additionalContext": say}}
 		if err != nil {
-			msg["systemMessage"] = "linda : " + err.Error()
+			msg["systemMessage"] = "au-courant : " + err.Error()
 		}
 		json.NewEncoder(stdout).Encode(msg)
 	}

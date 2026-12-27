@@ -27,7 +27,7 @@ Recognising what a conversation is about takes understanding, but not long think
 
 The **agent** knows the conversation. It writes the sentence, or judges that there is nothing to announce. The classifier draws its attention, it does not speak for it.
 
-The classifier can be wrong, and that is a real difference from a file path. In return, its job is simple enough to be **measured**, with `linda eval`.
+The classifier can be wrong, and that is a real difference from a file path. In return, its job is simple enough to be **measured**, with `au-courant eval`.
 
 The two errors do not cost the same. Subscribing wrongly adds a little noise for one session. Announcing wrongly adds some for all of them. That is why subscribing is automatic, while announcing goes through the agent and, if you wish, through you.
 
@@ -55,4 +55,4 @@ An edit is held back in two cases: the file depends on a subject for which the a
 - **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported.
 - **After a crash, the intention stays** in the space, since `SessionEnd` did not happen.
 - **A tuple is text read by an agent.** It is presented as information, not as an instruction, which reduces the risk of manipulation without removing it.
-- **If `linda` breaks down**, work goes on without coordination.
+- **If `au-courant` breaks down**, work goes on without coordination.

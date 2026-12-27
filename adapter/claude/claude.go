@@ -10,8 +10,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/owulveryck/llm-linda/adapter/command"
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/adapter/command"
+	"github.com/owulveryck/au-courant/core"
 )
 
 //go:embed prompt.txt

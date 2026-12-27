@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	ts "github.com/owulveryck/llm-linda/tuplespace"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
 // Run tests a backend. open returns a new empty space; each call to its result

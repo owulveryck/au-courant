@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	ts "github.com/owulveryck/llm-linda/tuplespace"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
 // Core applies the rules. Its methods are the events of a session's life. Each

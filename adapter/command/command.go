@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owulveryck/llm-linda/adapter/file"
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/adapter/file"
+	"github.com/owulveryck/au-courant/core"
 )
 
 // NestedEnv is set for the programs started here. A hook that sees it does
-// nothing, so that a classifier which is itself an agent does not call linda.
-const NestedEnv = "LINDA_NESTED"
+// nothing, so that a classifier which is itself an agent does not call au-courant.
+const NestedEnv = "AUCOURANT_NESTED"
 
 // Run starts a program and decodes the JSON it prints.
 func Run(cmd *exec.Cmd, input, output any) error {

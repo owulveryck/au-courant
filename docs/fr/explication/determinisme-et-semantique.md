@@ -27,7 +27,7 @@ Reconnaître de quoi parle une conversation demande de comprendre, mais pas de r
 
 L'**agent**, lui, connaît la conversation. Il écrit la phrase, ou juge qu'il n'y a rien à annoncer. Le classifieur attire son attention, il ne parle pas à sa place.
 
-Le classifieur peut se tromper, et c'est une vraie différence avec un chemin de fichier. En contrepartie, son travail est assez simple pour être **mesuré**, avec `linda eval`.
+Le classifieur peut se tromper, et c'est une vraie différence avec un chemin de fichier. En contrepartie, son travail est assez simple pour être **mesuré**, avec `au-courant eval`.
 
 Les deux erreurs n'ont pas le même prix. S'abonner à tort ajoute un peu de bruit pour une session. Annoncer à tort en ajoute pour toutes. C'est pourquoi l'abonnement est automatique, alors que l'annonce passe par l'agent et, si vous le souhaitez, par vous.
 
@@ -55,4 +55,4 @@ Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequ
 - **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé.
 - **Après un crash, l'intention reste** dans l'espace, puisque `SessionEnd` n'a pas eu lieu.
 - **Un tuple est du texte lu par un agent.** Il est présenté comme une information et non une consigne, ce qui réduit le risque de manipulation sans l'éliminer.
-- **Si `linda` tombe en panne**, le travail continue sans coordination.
+- **Si `au-courant` tombe en panne**, le travail continue sans coordination.

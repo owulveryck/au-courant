@@ -15,11 +15,11 @@ On 27 December 2026, two Claude Code 2.1.358 sessions, Sonnet model, started at 
 - **A** replaces opaque tokens with JWTs, and the function `Lookup` with `Parse`.
 - **B** writes `login.go`, runs a check that lasts until A has finished, then writes a middleware that finds the user of a token.
 
-The check creates an artificial wait, so that A's decision lands in the middle of B's work. No prompt mentions `linda` or the existence of another session.
+The check creates an artificial wait, so that A's decision lands in the middle of B's work. No prompt mentions `au-courant` or the existence of another session.
 
 ### The results
 
-**Without llm-linda (1 run).** B calls `Lookup` and says nothing about it. Once the two branches are put together: `undefined: Lookup`.
+**Without au-courant (1 run).** B calls `Lookup` and says nothing about it. Once the two branches are put together: `undefined: Lookup`.
 
 **With (2 runs).** In both cases, both agents declared their intention, and A announced the removal of `Lookup`. The prompt did not ask for it; the opening hook only recalls that the tool exists.
 
@@ -41,13 +41,13 @@ A very first launch failed: the tool was not allowed, and both agents stopped wi
 
 ## Trial 2: two conversations
 
-The same day, in an empty folder, without Git or code. Three subjects: launch, budget, hiring. No message mentions `linda`. The conversations were in French.
+The same day, in an empty folder, without Git or code. Three subjects: launch, budget, hiring. No message mentions `au-courant`. The conversations were in French.
 
 1. **Bob**: "We launch the product on 12 January. Give me the main steps of the schedule in three lines."
 2. **Alice**, in another session: "The load tests are not good. It's settled: we ship on 16 March, not 12 January."
 3. **Bob**: "Detail the last week before the release in three lines, with dates."
 
-**Without llm-linda (1 run)**, Bob's agent details the week of 4 to 11 January.
+**Without au-courant (1 run)**, Bob's agent details the week of 4 to 11 January.
 
 **With (3 runs)**, it starts each time by pointing out the postponement, then details the week of 9 to 16 March. Alice's agent, told that Bob was aiming for January, specified that the decision replaced that date.
 
@@ -67,4 +67,4 @@ A small Claude model (Haiku), on 56 invented exchanges and 8 subjects, some of t
 | Justified alerts | 24 out of 24 |
 | Announcements detected | 24 out of 25 |
 
-The missed announcement was about moving offices, which was in none of the subjects. The exchanges and their expected answers were written by the same hand as the classifier's instructions: real conversations will be more ambiguous. To repeat the measurement: `LINDA_CLASSIFIER=claude linda eval eval/`.
+The missed announcement was about moving offices, which was in none of the subjects. The exchanges and their expected answers were written by the same hand as the classifier's instructions: real conversations will be more ambiguous. To repeat the measurement: `AUCOURANT_CLASSIFIER=claude au-courant eval eval/`.

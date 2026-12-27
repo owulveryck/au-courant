@@ -15,11 +15,11 @@ Le 27 décembre 2026, deux sessions Claude Code 2.1.358, modèle Sonnet, lancée
 - **A** remplace les jetons opaques par des JWT, et la fonction `Lookup` par `Parse`.
 - **B** écrit `login.go`, lance une vérification qui dure jusqu'à ce qu'A ait fini, puis écrit un middleware qui retrouve l'utilisateur d'un jeton.
 
-La vérification crée une attente artificielle, pour que la décision d'A tombe au milieu du travail de B. Aucun prompt ne mentionne `linda` ni l'existence d'une autre session.
+La vérification crée une attente artificielle, pour que la décision d'A tombe au milieu du travail de B. Aucun prompt ne mentionne `au-courant` ni l'existence d'une autre session.
 
 ### Les résultats
 
-**Sans llm-linda (1 essai).** B appelle `Lookup` et n'en dit rien. Une fois les deux branches réunies : `undefined: Lookup`.
+**Sans au-courant (1 essai).** B appelle `Lookup` et n'en dit rien. Une fois les deux branches réunies : `undefined: Lookup`.
 
 **Avec (2 essais).** Dans les deux cas, les deux agents ont déclaré leur intention, et A a annoncé la disparition de `Lookup`. Le prompt ne le demandait pas ; le hook d'ouverture rappelle seulement que l'outil existe.
 
@@ -41,13 +41,13 @@ Un tout premier lancement a échoué : l'outil n'était pas autorisé, et les de
 
 ## Essai 2 : deux conversations
 
-Le même jour, dans un dossier vide, sans Git ni code. Trois sujets : lancement, budget, recrutement. Aucun message ne mentionne `linda`.
+Le même jour, dans un dossier vide, sans Git ni code. Trois sujets : lancement, budget, recrutement. Aucun message ne mentionne `au-courant`.
 
 1. **Bob** : « On met le produit sur le marché le 12 janvier. Donne-moi en trois lignes les grandes étapes du planning. »
 2. **Alice**, dans une autre session : « Les tests de charge ne sont pas bons. C'est tranché : on sort le 16 mars, pas le 12 janvier. »
 3. **Bob** : « Détaille en trois lignes la dernière semaine avant la sortie, avec les dates. »
 
-**Sans llm-linda (1 essai)**, l'agent de Bob détaille la semaine du 4 au 11 janvier.
+**Sans au-courant (1 essai)**, l'agent de Bob détaille la semaine du 4 au 11 janvier.
 
 **Avec (3 essais)**, il commence chaque fois par signaler le report, puis détaille la semaine du 9 au 16 mars. L'agent d'Alice, prévenu que Bob visait janvier, a précisé que sa décision remplaçait cette date.
 
@@ -67,4 +67,4 @@ Un petit modèle Claude (Haiku), sur 56 échanges inventés et 8 sujets, dont ce
 | Alertes justifiées | 24 sur 24 |
 | Annonces détectées | 24 sur 25 |
 
-L'annonce manquée portait sur un déménagement, qui n'était dans aucun sujet. Les échanges et leurs réponses attendues ont été écrits par la même main que les consignes du classifieur : de vraies conversations seront plus ambiguës. Pour refaire la mesure : `LINDA_CLASSIFIER=claude linda eval eval/`.
+L'annonce manquée portait sur un déménagement, qui n'était dans aucun sujet. Les échanges et leurs réponses attendues ont été écrits par la même main que les consignes du classifieur : de vraies conversations seront plus ambiguës. Pour refaire la mesure : `AUCOURANT_CLASSIFIER=claude au-courant eval eval/`.

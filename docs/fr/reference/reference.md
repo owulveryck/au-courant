@@ -13,7 +13,7 @@ Ce que disent et font les sessions a toujours la même forme : `(genre, session,
 | `abonnement` | Le code, quand la session parle d'un sujet ou le déclare | Vide | À la fin de la session |
 | `modif` | Le hook, après une édition | Le chemin du fichier | Jamais |
 
-Un sujet ouvert avec `linda subject open` est un tuple `("sujet", nom, description)`. Hors de Git, la branche est vide.
+Un sujet ouvert avec `au-courant subject open` est un tuple `("sujet", nom, description)`. Hors de Git, la branche est vide.
 
 ## Outils
 
@@ -28,7 +28,7 @@ L'outil valide seulement. C'est le hook `PostToolUse` qui publie.
 
 ## Hooks
 
-`linda hook` lit l'événement sur son entrée standard.
+`au-courant hook` lit l'événement sur son entrée standard.
 
 | Événement | Effet |
 |---|---|
@@ -44,32 +44,32 @@ Les **nouveautés** sont les tuples des autres sessions, sur les sujets auxquels
 | Code de sortie | Sens |
 |---|---|
 | 0 | L'action continue |
-| 1 | `linda` a un problème et le signale ; l'action continue |
+| 1 | `au-courant` a un problème et le signale ; l'action continue |
 | 2 | Édition retenue, ou annonce demandée ; la raison est donnée à l'agent |
 
 ## Commandes
 
 | Commande | Effet |
 |---|---|
-| `linda hook` | Traite un événement |
-| `linda mcp` | Sert les outils |
-| `linda subject` | Affiche les sujets suivis |
-| `linda subject open NOM DESCRIPTION` | Ouvre un sujet |
-| `linda subject close NOM` | Ferme un sujet ouvert ainsi ; ce qui en a été dit reste |
-| `linda eval DOSSIER` | Mesure le classifieur sur `subjects.json` et `exchanges.jsonl` |
-| `linda ls` | Affiche ce que les sessions ont dit et fait |
-| `linda ls décision '?' '?' auth '?' '?'` | Affiche les tuples qui correspondent |
+| `au-courant hook` | Traite un événement |
+| `au-courant mcp` | Sert les outils |
+| `au-courant subject` | Affiche les sujets suivis |
+| `au-courant subject open NOM DESCRIPTION` | Ouvre un sujet |
+| `au-courant subject close NOM` | Ferme un sujet ouvert ainsi ; ce qui en a été dit reste |
+| `au-courant eval DOSSIER` | Mesure le classifieur sur `subjects.json` et `exchanges.jsonl` |
+| `au-courant ls` | Affiche ce que les sessions ont dit et fait |
+| `au-courant ls décision '?' '?' auth '?' '?'` | Affiche les tuples qui correspondent |
 
 Un motif a autant de champs que le tuple. `'?'` accepte toute valeur ; gardez les guillemets, le shell interprète le `?`.
 
 ## Configuration
 
-`.linda.json`, à la racine du dépôt : `subjects` est une liste de `{"name", "description", "paths"}`, où `paths` est facultatif. Un chemin terminé par `/` couvre un dossier entier. Sinon, c'est un motif où `*` ne traverse pas les `/`. Le premier sujet qui couvre un fichier l'emporte. Sans aucun sujet, `linda` ne fait rien.
+`.au-courant.json`, à la racine du dépôt : `subjects` est une liste de `{"name", "description", "paths"}`, où `paths` est facultatif. Un chemin terminé par `/` couvre un dossier entier. Sinon, c'est un motif où `*` ne traverse pas les `/`. Le premier sujet qui couvre un fichier l'emporte. Sans aucun sujet, `au-courant` ne fait rien.
 
 | Variable | Rôle |
 |---|---|
-| `LINDA_CLASSIFIER` | `claude`, ou une commande. Absente : seuls les fichiers permettent de reconnaître un sujet |
-| `LINDA_SUBJECTS` | Une commande qui fournit d'autres sujets |
-| `LINDA_SPACE` | Fichier de l'espace local. Par défaut `.git/linda/space.jsonl`, commun aux worktrees du clone, ou `.linda/space.jsonl` hors de Git |
+| `AUCOURANT_CLASSIFIER` | `claude`, ou une commande. Absente : seuls les fichiers permettent de reconnaître un sujet |
+| `AUCOURANT_SUBJECTS` | Une commande qui fournit d'autres sujets |
+| `AUCOURANT_SPACE` | Fichier de l'espace local. Par défaut `.git/au-courant/space.jsonl`, commun aux worktrees du clone, ou `.au-courant/space.jsonl` hors de Git |
 
 Le format des commandes est dans [Brancher un adaptateur](../guides/brancher-un-adaptateur.md).

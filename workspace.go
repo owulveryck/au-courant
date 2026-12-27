@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/owulveryck/llm-linda/adapter/claude"
-	"github.com/owulveryck/llm-linda/adapter/command"
-	"github.com/owulveryck/llm-linda/adapter/file"
-	"github.com/owulveryck/llm-linda/adapter/local"
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/adapter/claude"
+	"github.com/owulveryck/au-courant/adapter/command"
+	"github.com/owulveryck/au-courant/adapter/file"
+	"github.com/owulveryck/au-courant/adapter/local"
+	"github.com/owulveryck/au-courant/core"
 )
 
-const configName = ".linda.json"
+const configName = ".au-courant.json"
 
 // workspace is where sessions work: a Git repository, whose worktrees share one
 // space, or any directory with a configuration file.
@@ -36,7 +36,7 @@ func openWorkspace(ctx context.Context, dir string) (*workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	name := os.Getenv("LINDA_SPACE")
+	name := os.Getenv("AUCOURANT_SPACE")
 	if name == "" {
 		name = filepath.Join(private, "space.jsonl")
 	}
@@ -46,7 +46,7 @@ func openWorkspace(ctx context.Context, dir string) (*workspace, error) {
 	}
 	w.opened = core.SpaceSubjects{Space: space}
 	sources := core.Sources{file.Subjects(filepath.Join(w.root, configName)), w.opened}
-	if cmd := os.Getenv("LINDA_SUBJECTS"); cmd != "" {
+	if cmd := os.Getenv("AUCOURANT_SUBJECTS"); cmd != "" {
 		sources = append(sources, command.Source{Command: cmd, Cache: filepath.Join(private, "subjects.json"), TTL: time.Minute})
 	}
 	w.core = &core.Core{Space: space, Source: sources, Classifier: classifier(), Memory: file.Memory(filepath.Join(private, "sessions"))}
@@ -54,7 +54,7 @@ func openWorkspace(ctx context.Context, dir string) (*workspace, error) {
 }
 
 func classifier() core.Classifier {
-	switch c := os.Getenv("LINDA_CLASSIFIER"); c {
+	switch c := os.Getenv("AUCOURANT_CLASSIFIER"); c {
 	case "":
 		return nil
 	case "claude":
@@ -64,7 +64,7 @@ func classifier() core.Classifier {
 	}
 }
 
-// locate returns the workspace of dir and the directory of linda's own files.
+// locate returns the workspace of dir and the directory of au-courant's own files.
 func locate(ctx context.Context, dir string) (*workspace, string, error) {
 	git := func(args ...string) (string, error) {
 		cmd := exec.CommandContext(ctx, "git", args...)
@@ -75,7 +75,7 @@ func locate(ctx context.Context, dir string) (*workspace, string, error) {
 	if out, err := git("rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"); err == nil {
 		root, common, _ := strings.Cut(out, "\n")
 		branch, _ := git("symbolic-ref", "--short", "HEAD") // none if detached
-		return &workspace{root: root, branch: branch}, filepath.Join(common, "linda"), nil
+		return &workspace{root: root, branch: branch}, filepath.Join(common, "au-courant"), nil
 	}
 	root, err := filepath.Abs(dir)
 	if err != nil {
@@ -83,7 +83,7 @@ func locate(ctx context.Context, dir string) (*workspace, string, error) {
 	}
 	for ; ; root = filepath.Dir(root) {
 		if _, err := os.Stat(filepath.Join(root, configName)); err == nil {
-			return &workspace{root: root}, filepath.Join(root, ".linda"), nil
+			return &workspace{root: root}, filepath.Join(root, ".au-courant"), nil
 		}
 		if root == filepath.Dir(root) {
 			return nil, "", fmt.Errorf("%s n'est ni dans un dépôt Git, ni sous un dossier avec %s", dir, configName)

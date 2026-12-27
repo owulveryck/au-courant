@@ -13,7 +13,7 @@ What sessions say and do always has the same shape: `(kind, session, branch, sub
 | `abonnement` (subscription) | Code, when the session talks about a subject or declares it | Empty | When the session ends |
 | `modif` | The hook, after an edit | The path of the file | Never |
 
-A subject opened with `linda subject open` is a tuple `("sujet", name, description)`. Outside Git, the branch is empty.
+A subject opened with `au-courant subject open` is a tuple `("sujet", name, description)`. Outside Git, the branch is empty.
 
 ## Tools
 
@@ -28,7 +28,7 @@ The tool only validates. The `PostToolUse` hook does the publishing.
 
 ## Hooks
 
-`linda hook` reads the event on its standard input.
+`au-courant hook` reads the event on its standard input.
 
 | Event | Effect |
 |---|---|
@@ -44,32 +44,32 @@ The tool only validates. The `PostToolUse` hook does the publishing.
 | Exit code | Meaning |
 |---|---|
 | 0 | The action goes ahead |
-| 1 | `linda` has a problem and reports it; the action goes ahead |
+| 1 | `au-courant` has a problem and reports it; the action goes ahead |
 | 2 | Edit held back, or announcement requested; the reason is given to the agent |
 
 ## Commands
 
 | Command | Effect |
 |---|---|
-| `linda hook` | Handles an event |
-| `linda mcp` | Serves the tools |
-| `linda subject` | Prints the followed subjects |
-| `linda subject open NAME DESCRIPTION` | Opens a subject |
-| `linda subject close NAME` | Closes a subject opened this way; what was said about it stays |
-| `linda eval FOLDER` | Measures the classifier on `subjects.json` and `exchanges.jsonl` |
-| `linda ls` | Prints what sessions said and did |
-| `linda ls décision '?' '?' auth '?' '?'` | Prints the matching tuples |
+| `au-courant hook` | Handles an event |
+| `au-courant mcp` | Serves the tools |
+| `au-courant subject` | Prints the followed subjects |
+| `au-courant subject open NAME DESCRIPTION` | Opens a subject |
+| `au-courant subject close NAME` | Closes a subject opened this way; what was said about it stays |
+| `au-courant eval FOLDER` | Measures the classifier on `subjects.json` and `exchanges.jsonl` |
+| `au-courant ls` | Prints what sessions said and did |
+| `au-courant ls décision '?' '?' auth '?' '?'` | Prints the matching tuples |
 
 A pattern has as many fields as the tuple. `'?'` accepts any value; keep the quotes, the shell gives `?` a meaning of its own.
 
 ## Configuration
 
-`.linda.json`, at the root of the repository: `subjects` is a list of `{"name", "description", "paths"}`, where `paths` is optional. A path ending in `/` covers a whole folder. Otherwise, it is a pattern where `*` does not cross `/`. The first subject that covers a file wins. Without any subject, `linda` does nothing.
+`.au-courant.json`, at the root of the repository: `subjects` is a list of `{"name", "description", "paths"}`, where `paths` is optional. A path ending in `/` covers a whole folder. Otherwise, it is a pattern where `*` does not cross `/`. The first subject that covers a file wins. Without any subject, `au-courant` does nothing.
 
 | Variable | Role |
 |---|---|
-| `LINDA_CLASSIFIER` | `claude`, or a command. Absent: only files allow a subject to be recognised |
-| `LINDA_SUBJECTS` | A command that provides more subjects |
-| `LINDA_SPACE` | File of the local space. By default `.git/linda/space.jsonl`, shared by the clone's worktrees, or `.linda/space.jsonl` outside Git |
+| `AUCOURANT_CLASSIFIER` | `claude`, or a command. Absent: only files allow a subject to be recognised |
+| `AUCOURANT_SUBJECTS` | A command that provides more subjects |
+| `AUCOURANT_SPACE` | File of the local space. By default `.git/au-courant/space.jsonl`, shared by the clone's worktrees, or `.au-courant/space.jsonl` outside Git |
 
 The format of the commands is in [Plug in an adapter](../how-to/plug-in-an-adapter.md).

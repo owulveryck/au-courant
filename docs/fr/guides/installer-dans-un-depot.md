@@ -2,13 +2,13 @@
 
 **Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.md)
 
-La commande `linda` doit être dans le `PATH`. L'espace fourni relie les sessions d'**une seule machine**. Pour une équipe, il faut [brancher un autre espace](brancher-un-adaptateur.md).
+La commande `au-courant` doit être dans le `PATH`. L'espace fourni relie les sessions d'**une seule machine**. Pour une équipe, il faut [brancher un autre espace](brancher-un-adaptateur.md).
 
-Un dépôt Git convient, mais n'est pas nécessaire : tout dossier avec un fichier `.linda.json` suffit, y compris pour ses sous-dossiers.
+Un dépôt Git convient, mais n'est pas nécessaire : tout dossier avec un fichier `.au-courant.json` suffit, y compris pour ses sous-dossiers.
 
 ## 1. Choisir les sujets
 
-Dans `.linda.json`, à la racine :
+Dans `.au-courant.json`, à la racine :
 
 ```json
 {
@@ -25,8 +25,8 @@ Dans `.linda.json`, à la racine :
 Pour ouvrir ou fermer un sujet en cours de route, sans toucher au fichier :
 
 ```sh
-linda subject open salon "participation au salon de juin"
-linda subject close salon
+au-courant subject open salon "participation au salon de juin"
+au-courant subject close salon
 ```
 
 ## 2. Déclarer l'outil
@@ -34,10 +34,10 @@ linda subject close salon
 Dans `.mcp.json` :
 
 ```json
-{"mcpServers": {"linda": {"command": "linda", "args": ["mcp"]}}}
+{"mcpServers": {"au-courant": {"command": "au-courant", "args": ["mcp"]}}}
 ```
 
-Le nom `linda` est obligatoire : le hook reconnaît l'outil grâce à lui.
+Le nom `au-courant` est obligatoire : le hook reconnaît l'outil grâce à lui.
 
 ## 3. Brancher les hooks
 
@@ -45,29 +45,29 @@ Dans `.claude/settings.json` :
 
 ```json
 {
-  "env": {"LINDA_CLASSIFIER": "claude"},
-  "permissions": {"allow": ["mcp__linda__declare_intent"]},
+  "env": {"AUCOURANT_CLASSIFIER": "claude"},
+  "permissions": {"allow": ["mcp__au-courant__declare_intent"]},
   "hooks": {
-    "SessionStart":     [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
+    "SessionStart":     [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
     "PreToolUse":       [{"matcher": "Edit|Write|NotebookEdit",
-                          "hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "PostToolUse":      [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "Stop":             [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "SessionEnd":       [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}]
+                          "hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "PostToolUse":      [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "Stop":             [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "SessionEnd":       [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}]
   }
 }
 ```
 
-- **Uniquement du code ?** Retirez `LINDA_CLASSIFIER`. Seuls les sujets avec des chemins seront reconnus, sans appel à un modèle.
-- **Relire avant de publier.** Avec ces réglages, Claude Code vous montre chaque annonce de décision et attend votre accord. Pour vous en passer, autorisez `mcp__linda` en entier. C'est nécessaire pour une session sans interaction.
+- **Uniquement du code ?** Retirez `AUCOURANT_CLASSIFIER`. Seuls les sujets avec des chemins seront reconnus, sans appel à un modèle.
+- **Relire avant de publier.** Avec ces réglages, Claude Code vous montre chaque annonce de décision et attend votre accord. Pour vous en passer, autorisez `mcp__au-courant` en entier. C'est nécessaire pour une session sans interaction.
 
 ## 4. Vérifier
 
-Ouvrez Claude Code dans le dossier, acceptez de lui faire confiance et d'utiliser le serveur `linda`, puis parlez d'un sujet. Dans un terminal :
+Ouvrez Claude Code dans le dossier, acceptez de lui faire confiance et d'utiliser le serveur `au-courant`, puis parlez d'un sujet. Dans un terminal :
 
 ```sh
-linda ls
+au-courant ls
 ```
 
 Un `abonnement` doit apparaître.
@@ -78,8 +78,8 @@ Un `abonnement` doit apparaître.
 
 ## Plusieurs copies du dépôt
 
-Les worktrees d'un même clone partagent l'espace. Pour relier plusieurs clones ou dossiers de la même machine, donnez-leur le même fichier avec `LINDA_SPACE`.
+Les worktrees d'un même clone partagent l'espace. Pour relier plusieurs clones ou dossiers de la même machine, donnez-leur le même fichier avec `AUCOURANT_SPACE`.
 
 ## Repartir de zéro
 
-L'espace est le fichier `.git/linda/space.jsonl`, ou `.linda/space.jsonl` hors de Git. Le supprimer efface tout ce que les sessions se sont dit. Fermez-les avant.
+L'espace est le fichier `.git/au-courant/space.jsonl`, ou `.au-courant/space.jsonl` hors de Git. Le supprimer efface tout ce que les sessions se sont dit. Fermez-les avant.

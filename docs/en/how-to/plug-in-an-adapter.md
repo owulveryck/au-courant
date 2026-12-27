@@ -6,7 +6,7 @@ The core knows only interfaces. A classifier or a subject source is plugged in *
 
 ## A classifier
 
-Give its command in `LINDA_CLASSIFIER`. It is run at each exchange and receives on its standard input:
+Give its command in `AUCOURANT_CLASSIFIER`. It is run at each exchange and receives on its standard input:
 
 ```json
 {"exchange": {"user": "On sort en mars.", "assistant": "C'est noté."},
@@ -27,14 +27,14 @@ After 12 seconds, the call is given up and the work goes on.
 ### Measure it
 
 ```sh
-LINDA_CLASSIFIER="my-program" linda eval eval/
+AUCOURANT_CLASSIFIER="my-program" au-courant eval eval/
 ```
 
 The command compares its answers with annotated exchanges and prints the differences. The `eval/` folder holds 56 of them, invented, in French. Add cases from your team: those are the ones that count. Watch unjustified alerts first, they disturb everyone.
 
 ## A subject source
 
-Give its command in `LINDA_SUBJECTS`. It prints the list:
+Give its command in `AUCOURANT_SUBJECTS`. It prints the list:
 
 ```json
 [{"name": "lancement", "description": "mise sur le marché"}]
@@ -44,13 +44,13 @@ For example, the GitHub issues labelled `sujet`:
 
 ```json
 "env": {
-  "LINDA_SUBJECTS": "gh issue list --label sujet --json title,body --jq '[.[] | {name: .title, description: .body}]'"
+  "AUCOURANT_SUBJECTS": "gh issue list --label sujet --json title,body --jq '[.[] | {name: .title, description: .body}]'"
 }
 ```
 
-Its answer is kept for a minute. These subjects are added to those of `.linda.json` and to those opened with `linda subject open`.
+Its answer is kept for a minute. These subjects are added to those of `.au-courant.json` and to those opened with `au-courant subject open`.
 
-Commands come from the environment and never from `.linda.json`: opening someone else's folder must not run their programs.
+Commands come from the environment and never from `.au-courant.json`: opening someone else's folder must not run their programs.
 
 ## A space
 

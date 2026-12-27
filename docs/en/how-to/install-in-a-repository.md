@@ -2,13 +2,13 @@
 
 [Français](../../fr/guides/installer-dans-un-depot.md) · **English** · [README](../../../README.en.md)
 
-The `linda` command must be in the `PATH`. The space provided links the sessions of **a single machine**. For a team, you need to [plug in another space](plug-in-an-adapter.md).
+The `au-courant` command must be in the `PATH`. The space provided links the sessions of **a single machine**. For a team, you need to [plug in another space](plug-in-an-adapter.md).
 
-A Git repository is fine, but not required: any folder with a `.linda.json` file will do, including its subfolders.
+A Git repository is fine, but not required: any folder with a `.au-courant.json` file will do, including its subfolders.
 
 ## 1. Choose the subjects
 
-In `.linda.json`, at the root:
+In `.au-courant.json`, at the root:
 
 ```json
 {
@@ -25,8 +25,8 @@ In `.linda.json`, at the root:
 To open or close a subject along the way, without touching the file:
 
 ```sh
-linda subject open salon "taking part in the June trade show"
-linda subject close salon
+au-courant subject open salon "taking part in the June trade show"
+au-courant subject close salon
 ```
 
 ## 2. Declare the tool
@@ -34,10 +34,10 @@ linda subject close salon
 In `.mcp.json`:
 
 ```json
-{"mcpServers": {"linda": {"command": "linda", "args": ["mcp"]}}}
+{"mcpServers": {"au-courant": {"command": "au-courant", "args": ["mcp"]}}}
 ```
 
-The name `linda` is mandatory: the hook recognises the tool by it.
+The name `au-courant` is mandatory: the hook recognises the tool by it.
 
 ## 3. Plug in the hooks
 
@@ -45,29 +45,29 @@ In `.claude/settings.json`:
 
 ```json
 {
-  "env": {"LINDA_CLASSIFIER": "claude"},
-  "permissions": {"allow": ["mcp__linda__declare_intent"]},
+  "env": {"AUCOURANT_CLASSIFIER": "claude"},
+  "permissions": {"allow": ["mcp__au-courant__declare_intent"]},
   "hooks": {
-    "SessionStart":     [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
+    "SessionStart":     [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
     "PreToolUse":       [{"matcher": "Edit|Write|NotebookEdit",
-                          "hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "PostToolUse":      [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "Stop":             [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
-    "SessionEnd":       [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}]
+                          "hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "PostToolUse":      [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "Stop":             [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}],
+    "SessionEnd":       [{"hooks": [{"type": "command", "command": "au-courant hook", "timeout": 15}]}]
   }
 }
 ```
 
-- **Only code?** Remove `LINDA_CLASSIFIER`. Only subjects with paths will be recognised, without calling a model.
-- **Read before publishing.** With these settings, Claude Code shows you each decision to be announced and waits for your approval. To do without, allow `mcp__linda` as a whole. This is required for a non-interactive session.
+- **Only code?** Remove `AUCOURANT_CLASSIFIER`. Only subjects with paths will be recognised, without calling a model.
+- **Read before publishing.** With these settings, Claude Code shows you each decision to be announced and waits for your approval. To do without, allow `mcp__au-courant` as a whole. This is required for a non-interactive session.
 
 ## 4. Check
 
-Open Claude Code in the folder, agree to trust it and to use the `linda` server, then talk about a subject. In a terminal:
+Open Claude Code in the folder, agree to trust it and to use the `au-courant` server, then talk about a subject. In a terminal:
 
 ```sh
-linda ls
+au-courant ls
 ```
 
 An `abonnement` (subscription) should appear.
@@ -78,8 +78,8 @@ At each message, the text you write, then the agent's answer, are sent to the cl
 
 ## Several copies of the repository
 
-The worktrees of one clone share the space. To link several clones or folders on the same machine, give them the same file with `LINDA_SPACE`.
+The worktrees of one clone share the space. To link several clones or folders on the same machine, give them the same file with `AUCOURANT_SPACE`.
 
 ## Start afresh
 
-The space is the file `.git/linda/space.jsonl`, or `.linda/space.jsonl` outside Git. Deleting it erases everything the sessions told each other. Close them first.
+The space is the file `.git/au-courant/space.jsonl`, or `.au-courant/space.jsonl` outside Git. Deleting it erases everything the sessions told each other. Close them first.

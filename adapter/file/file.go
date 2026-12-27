@@ -13,7 +13,7 @@ import (
 	"path"
 	"path/filepath"
 
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/core"
 )
 
 // Subjects is the path of a file {"subjects": [...]}. A missing file has none.

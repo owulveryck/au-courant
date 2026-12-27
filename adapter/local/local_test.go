@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	ts "github.com/owulveryck/llm-linda/tuplespace"
-	"github.com/owulveryck/llm-linda/tuplespace/spacetest"
+	ts "github.com/owulveryck/au-courant/tuplespace"
+	"github.com/owulveryck/au-courant/tuplespace/spacetest"
 )
 
 func TestSpace(t *testing.T) {

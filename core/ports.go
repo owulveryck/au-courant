@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"slices"
 
-	ts "github.com/owulveryck/llm-linda/tuplespace"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
 // Subject is something sessions can work on. Paths is optional: a subject with

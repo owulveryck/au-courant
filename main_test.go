@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/core"
 )
 
 type fixed []core.Subject
@@ -99,7 +99,7 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	t.Parallel()
 	da, db := worktrees(t)
 	a, b := actor{t, "session-a", da}, actor{t, "session-b", db}
-	intent, decide := "mcp__linda__"+core.ToolIntent, "mcp__linda__"+core.ToolDecision
+	intent, decide := "mcp__au-courant__"+core.ToolIntent, "mcp__au-courant__"+core.ToolDecision
 
 	c, s := a.event("SessionStart", "", nil)
 	want(t, "a starts", c, s, 0, "auth, db", core.ToolIntent)
@@ -157,7 +157,7 @@ func TestInvalidFormIsNeverPublished(t *testing.T) {
 		{"sujet": "auth", "pourquoi": strings.Repeat("x", 301)},
 		{"sujet": "auth", "pourquoi": "x", "session": "someone else"},
 	} {
-		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__linda__"+core.ToolIntent, in); c != 1 || s == "" {
+		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__au-courant__"+core.ToolIntent, in); c != 1 || s == "" {
 			t.Errorf("%v: %d %q", in, c, s)
 		}
 	}
@@ -173,7 +173,7 @@ func TestInvalidFormIsNeverPublished(t *testing.T) {
 func TestBrokenSpaceNeverStopsTheWork(t *testing.T) {
 	t.Parallel()
 	da, _ := worktrees(t)
-	if err := os.MkdirAll(filepath.Join(da, ".git", "linda", "space.jsonl"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(da, ".git", "au-courant", "space.jsonl"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	c, s := actor{t, "s", da}.event("PreToolUse", "Edit", edit(da, "auth/x.go"))
@@ -222,8 +222,8 @@ case "${in%%subjects*}" in *lancement*) s='"lancement"';; esac
 case "$in" in *tranch*) i=true;; esac
 printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 `)
-	t.Setenv("LINDA_CLASSIFIER", filepath.Join(dir, "classer.sh"))
-	t.Setenv("LINDA_SUBJECTS", `echo '[{"name":"lancement","description":"mise sur le marché"}]'`)
+	t.Setenv("AUCOURANT_CLASSIFIER", filepath.Join(dir, "classer.sh"))
+	t.Setenv("AUCOURANT_SUBJECTS", `echo '[{"name":"lancement","description":"mise sur le marché"}]'`)
 	a, b := actor{t, "alice", dir}, actor{t, "bob", dir}
 	say := func(who actor, text string) (int, string) {
 		return who.send(map[string]any{"hook_event_name": "UserPromptSubmit", "session_id": who.id, "cwd": dir, "prompt": text})
@@ -245,7 +245,7 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	want(t, "alice should tell", c, s, 2, core.ToolDecision, "lancement")
 	c, s = stop(a, true)
 	want(t, "but only once", c, s, 0)
-	c, s = a.event("PostToolUse", "mcp__linda__"+core.ToolDecision, map[string]any{"sujet": "lancement", "decision": "le lancement est en mars"})
+	c, s = a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "lancement", "decision": "le lancement est en mars"})
 	want(t, "alice tells", c, s, 0)
 
 	c, s = b.event("PreToolUse", "Write", edit(dir, "planning.md"))
@@ -265,7 +265,7 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	want(t, "broken classifier", c, s, 1, "en panne")
 	c, s = say(d, "invente")
 	want(t, "inventive classifier", c, s, 1, `sujet inconnu "autre"`)
-	t.Setenv("LINDA_NESTED", "1")
+	t.Setenv("AUCOURANT_NESTED", "1")
 	c, s = say(d, "panne")
 	want(t, "a classifier's own hooks do nothing", c, s, 0)
 }

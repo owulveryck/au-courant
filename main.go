@@ -1,4 +1,4 @@
-// Command linda lets the working sessions of agents tell each other what they
+// Command au-courant lets the working sessions of agents tell each other what they
 // are doing, through a tuple space.
 package main
 
@@ -11,26 +11,26 @@ import (
 	"slices"
 	"time"
 
-	"github.com/owulveryck/llm-linda/core"
-	ts "github.com/owulveryck/llm-linda/tuplespace"
+	"github.com/owulveryck/au-courant/core"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
-const usage = `linda : ce que font les sessions d'agents, dans un espace de tuples
+const usage = `au-courant : ce que font les sessions d'agents, dans un espace de tuples
 
-  linda hook                     traite un événement Claude Code lu sur l'entrée standard
-  linda mcp                      sert les outils de déclaration à Claude Code
-  linda ls [champ...]            affiche les tuples ; '?' accepte toute valeur
-  linda subject                  affiche les sujets suivis
-  linda subject open NOM DESC    ouvre un sujet
-  linda subject close NOM        ferme un sujet ouvert ainsi
-  linda eval DOSSIER             mesure le classifieur sur des échanges annotés
+  au-courant hook                  traite un événement Claude Code lu sur l'entrée standard
+  au-courant mcp                   sert les outils de déclaration à Claude Code
+  au-courant ls [champ...]         affiche les tuples ; '?' accepte toute valeur
+  au-courant subject               affiche les sujets suivis
+  au-courant subject open NOM DESC ouvre un sujet
+  au-courant subject close NOM     ferme un sujet ouvert ainsi
+  au-courant eval DOSSIER          mesure le classifieur sur des échanges annotés
 
 Un tuple : (genre, session, branche, sujet, texte, heure)
 Genres : intention, décision, modif, abonnement
 
-LINDA_SUBJECTS    commande qui fournit d'autres sujets
-LINDA_CLASSIFIER  « claude », ou une commande
-LINDA_SPACE       fichier de l'espace local
+AUCOURANT_SUBJECTS    commande qui fournit d'autres sujets
+AUCOURANT_CLASSIFIER  « claude », ou une commande
+AUCOURANT_SPACE       fichier de l'espace local
 `
 
 func main() {
@@ -54,7 +54,7 @@ func main() {
 		err = subject(ctx, os.Args[2:])
 	case "eval":
 		if len(os.Args) != 3 {
-			err = errors.New("usage : linda eval DOSSIER")
+			err = errors.New("usage : au-courant eval DOSSIER")
 		} else {
 			err = evaluate(ctx, classifier(), os.Args[2], os.Stdout)
 		}
@@ -63,7 +63,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "linda :", err)
+		fmt.Fprintln(os.Stderr, "au-courant :", err)
 		os.Exit(2)
 	}
 }
@@ -92,7 +92,7 @@ func subject(ctx context.Context, args []string) error {
 	case len(args) == 2 && args[0] == "close":
 		return w.opened.Close(ctx, args[1])
 	}
-	return errors.New("usage : linda subject [open NOM DESCRIPTION | close NOM]")
+	return errors.New("usage : au-courant subject [open NOM DESCRIPTION | close NOM]")
 }
 
 func list(ctx context.Context, args []string) error {

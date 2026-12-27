@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	ts "github.com/owulveryck/llm-linda/tuplespace"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
 // Whatever a session says or does has the same shape:
@@ -113,7 +113,7 @@ func describe(tuples []ts.Tuple) string {
 		}
 		seen[line] = true
 		if len(lines) == limit {
-			lines = append(lines, "- … (plus ancien : « linda ls »)")
+			lines = append(lines, "- … (plus ancien : « au-courant ls »)")
 			break
 		}
 		lines = append(lines, line)

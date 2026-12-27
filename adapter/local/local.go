@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	ts "github.com/owulveryck/llm-linda/tuplespace"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
 const poll = 50 * time.Millisecond

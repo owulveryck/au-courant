@@ -1,8 +1,8 @@
-# llm-linda
+# au-courant
 
 **Français** · [English](README.en.md)
 
-Partager le contexte entre les sessions de travail des agents : ce que l'une décide, les autres l'apprennent à temps. Pour du code, ou pour toute autre conversation de travail.
+Tenir les sessions de vos agents au courant de ce que font les autres : ce que l'une décide, les autres l'apprennent à temps. Pour du code, ou pour toute autre conversation de travail.
 
 > Prototype. L'espace fourni est un fichier local jetable : il relie les sessions d'une seule machine.
 
@@ -20,7 +20,7 @@ Demander aux agents de « penser à prévenir les autres » ne suffit pas : il s
 
 Un exemple avec du code, sans puis avec le projet :
 
-![Animation. Sans llm-linda : l'agent d'Alice renomme Lookup en Parse, celui de Bob l'ignore et appelle Lookup ; une fois les branches réunies, le code ne compile pas. Avec llm-linda : la décision est publiée dans un espace partagé, un hook la montre à l'agent de Bob avant qu'il écrive, il appelle Parse, et le code compile.](docs/assets/principe.fr.svg)
+![Animation. Sans au-courant : l'agent d'Alice renomme Lookup en Parse, celui de Bob l'ignore et appelle Lookup ; une fois les branches réunies, le code ne compile pas. Avec au-courant : la décision est publiée dans un espace partagé, un hook la montre à l'agent de Bob avant qu'il écrive, il appelle Parse, et le code compile.](docs/assets/principe.fr.svg)
 
 ## Pourquoi ce serait une solution
 
@@ -32,7 +32,7 @@ Il faut faire passer **la bonne information, dans le bon contexte, au bon moment
 | Qu'est-ce qui **entre** dans celui des autres ? | Seulement ce qui touche les sujets dont elles parlent |
 | **Quand ?** | Au message suivant ou à l'action suivante de l'agent |
 
-L'idée vient de Linda, un langage de coordination des années 1980. Les participants ne s'envoient pas de messages : ils publient des *tuples* dans un espace commun, et chacun y trouve ce qui le concerne. Personne n'a besoin de savoir qui prévenir, ni d'être là au même moment.
+L'idée vient de [Linda](https://blog.owulveryck.info/2017/02/03/linda-31yo-with-5-starving-philosophers....html), un langage de coordination des années 1980. Les participants ne s'envoient pas de messages : ils publient des *tuples* dans un espace commun, et chacun y trouve ce qui le concerne. Personne n'a besoin de savoir qui prévenir, ni d'être là au même moment.
 
 ## Comment ça marche
 
@@ -57,7 +57,7 @@ Le détail est dans [Déterminisme et sémantique](docs/fr/explication/determini
 
 ## Architecture
 
-![Architecture hexagonale. Au centre, le cœur contient les règles. À gauche, ce qui l'appelle : hooks Claude Code, formulaire MCP, commande linda. À droite, quatre ports et leurs adaptateurs : l'espace, le classifieur, la source de sujets et la mémoire de session.](docs/assets/architecture.fr.svg)
+![Architecture hexagonale. Au centre, le cœur contient les règles. À gauche, ce qui l'appelle : hooks Claude Code, formulaire MCP, commande au-courant. À droite, quatre ports et leurs adaptateurs : l'espace, le classifieur, la source de sujets et la mémoire de session.](docs/assets/architecture.fr.svg)
 
 - **Le cœur** (`core/`) contient les règles : s'abonner, publier, prévenir, retenir. Il ne connaît ni Claude Code, ni Git, ni les fichiers.
 - **Les hooks** sont l'entrée. Claude Code les lance à chaque étape d'une session ; ils traduisent l'événement pour le cœur.
@@ -73,7 +73,7 @@ Pour brancher les vôtres : [Brancher un adaptateur](docs/fr/guides/brancher-un-
 
 | | L'agent de Bob planifie |
 |---|---|
-| Sans llm-linda (1 essai) | Une sortie le 12 janvier |
+| Sans au-courant (1 essai) | Une sortie le 12 janvier |
 | Avec (3 essais sur 3) | Une sortie le 16 mars, en expliquant pourquoi |
 
 **Le classifieur**, sur 56 échanges inventés : 48 sujets retrouvés sur 51, un sujet en trop, 24 alertes toutes justifiées, une annonce manquée. Un appel prend environ 2 secondes.

@@ -6,7 +6,7 @@ Le cœur ne connaît que des interfaces. Un classifieur ou une source de sujets 
 
 ## Un classifieur
 
-Donnez sa commande dans `LINDA_CLASSIFIER`. Elle est lancée à chaque échange et reçoit sur son entrée standard :
+Donnez sa commande dans `AUCOURANT_CLASSIFIER`. Elle est lancée à chaque échange et reçoit sur son entrée standard :
 
 ```json
 {"exchange": {"user": "On sort en mars.", "assistant": "C'est noté."},
@@ -27,14 +27,14 @@ Au bout de 12 secondes, l'appel est abandonné et le travail continue.
 ### Le mesurer
 
 ```sh
-LINDA_CLASSIFIER="mon-programme" linda eval eval/
+AUCOURANT_CLASSIFIER="mon-programme" au-courant eval eval/
 ```
 
 La commande compare ses réponses à des échanges annotés et affiche les écarts. Le dossier `eval/` en contient 56, inventés. Ajoutez-y des cas de votre équipe : ce sont eux qui comptent. Surveillez d'abord les alertes injustifiées, elles dérangent tout le monde.
 
 ## Une source de sujets
 
-Donnez sa commande dans `LINDA_SUBJECTS`. Elle affiche la liste :
+Donnez sa commande dans `AUCOURANT_SUBJECTS`. Elle affiche la liste :
 
 ```json
 [{"name": "lancement", "description": "mise sur le marché"}]
@@ -44,13 +44,13 @@ Par exemple, les tickets GitHub qui portent l'étiquette `sujet` :
 
 ```json
 "env": {
-  "LINDA_SUBJECTS": "gh issue list --label sujet --json title,body --jq '[.[] | {name: .title, description: .body}]'"
+  "AUCOURANT_SUBJECTS": "gh issue list --label sujet --json title,body --jq '[.[] | {name: .title, description: .body}]'"
 }
 ```
 
-Sa réponse est gardée une minute. Ces sujets s'ajoutent à ceux de `.linda.json` et à ceux ouverts avec `linda subject open`.
+Sa réponse est gardée une minute. Ces sujets s'ajoutent à ceux de `.au-courant.json` et à ceux ouverts avec `au-courant subject open`.
 
-Les commandes viennent de l'environnement et jamais de `.linda.json` : ouvrir le dossier de quelqu'un d'autre ne doit pas lancer ses programmes.
+Les commandes viennent de l'environnement et jamais de `.au-courant.json` : ouvrir le dossier de quelqu'un d'autre ne doit pas lancer ses programmes.
 
 ## Un espace
 

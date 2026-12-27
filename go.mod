@@ -1,3 +1,3 @@
-module github.com/owulveryck/llm-linda
+module github.com/owulveryck/au-courant
 
 go 1.27

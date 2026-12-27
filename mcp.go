@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/owulveryck/llm-linda/core"
+	"github.com/owulveryck/au-courant/core"
 )
 
-const server = "linda"
+const server = "au-courant"
 
 // serveMCP offers the forms as MCP tools over stdio. It validates and writes
 // nothing: publishing is left to the PostToolUse hook, which knows for certain
