@@ -6,6 +6,8 @@ A shared space where a team's working sessions, humans and agents alike, can see
 
 > Prototype. Tested against a local remote, not yet against GitHub or in a real Claude Code session. The command's messages and its reserved tuples are in French.
 
+![Animation. Without llm-linda, Alice and Bob change auth/ at the same time and discover the conflict at the PR. With llm-linda, a hook refuses Bob's edit as long as Alice's session holds the zone.](docs/assets/principe.en.svg)
+
 ## The problem
 
 In a team where everyone works with an agent, code moves fast, but **nobody sees the work in progress of the others**.

@@ -6,6 +6,8 @@ Un espace partagé où les sessions de travail d'une équipe, humains et agents,
 
 > Prototype. Testé avec un dépôt distant local, pas encore avec GitHub ni dans une vraie session Claude Code.
 
+![Animation. Sans llm-linda, Alice et Bob modifient auth/ en même temps et découvrent le conflit à la PR. Avec llm-linda, un hook refuse l'édition de Bob tant que la session d'Alice tient la zone.](docs/assets/principe.fr.svg)
+
 ## Le problème
 
 Dans une équipe où chacun travaille avec un agent, le code avance vite, mais **personne ne voit le travail en cours des autres**.
