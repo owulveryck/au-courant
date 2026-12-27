@@ -45,6 +45,9 @@ func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer
 		}
 		examples = append(examples, e)
 	}
+	if len(examples) == 0 {
+		return fmt.Errorf("%s : aucun échange", f.Name())
+	}
 
 	type result struct {
 		alone, whole core.Verdict

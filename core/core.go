@@ -33,11 +33,13 @@ func (c *Core) Start(ctx context.Context, s Session) (string, error) {
 	if err != nil || len(subjects) == 0 {
 		return "", err
 	}
-	others, next, err := s.others(ctx, c.Space, "", nil)
+	var others []ts.Tuple
+	err = c.Memory.Update(s.ID, func(st *State) error {
+		*st = State{}
+		others, st.Cursor, err = s.others(ctx, c.Space, "", nil)
+		return err
+	})
 	if err != nil {
-		return "", err
-	}
-	if err := c.Memory.Save(s.ID, State{Cursor: next}); err != nil {
 		return "", err
 	}
 	say := fmt.Sprintf("D'autres sessions travaillent en même temps que toi. Sujets suivis : %s.\n"+
@@ -56,13 +58,13 @@ func (c *Core) Start(ctx context.Context, s Session) (string, error) {
 // the subjects it talks about. A failing classifier does not lose the news: both
 // results may be set.
 func (c *Core) Prompt(ctx context.Context, s Session, text string) (string, error) {
-	st, err := c.Memory.Load(s.ID)
+	pending := ""
+	err := c.Memory.Update(s.ID, func(st *State) error {
+		pending = st.Pending
+		st.Prompt, st.Announced, st.Pending = text, false, ""
+		return nil
+	})
 	if err != nil {
-		return "", err
-	}
-	pending := st.Pending
-	st.Prompt, st.Announced, st.Pending = text, false, ""
-	if err := c.Memory.Save(s.ID, st); err != nil {
 		return "", err
 	}
 	v, failed := c.classify(ctx, Exchange{User: text})
@@ -79,13 +81,14 @@ func (c *Core) Prompt(ctx context.Context, s Session, text string) (string, erro
 // decision it has not read, and an announcement it seems to have forgotten. It
 // writes the sentence, and may decline. Notice is for the person, not the model.
 func (c *Core) Finish(ctx context.Context, s Session, answer string) (notice string, err error) {
-	st, err := c.Memory.Load(s.ID)
-	if err != nil || st.Prompt == "" {
-		return "", err
-	}
-	e, announced := Exchange{st.Prompt, answer}, st.Announced
-	st.Prompt = "" // once per turn
-	if err := c.Memory.Save(s.ID, st); err != nil {
+	var e Exchange
+	announced := false
+	err = c.Memory.Update(s.ID, func(st *State) error {
+		e, announced = Exchange{st.Prompt, answer}, st.Announced
+		st.Prompt = "" // once per turn
+		return nil
+	})
+	if err != nil || e.User == "" {
 		return "", err
 	}
 	var v Verdict
@@ -102,11 +105,8 @@ func (c *Core) Finish(ctx context.Context, s Session, answer string) (notice str
 		hold = append(hold, c.tell(ctx, news, joined)+"\nSi cela change ta réponse, corrige-la. Sinon, ne la répète pas.")
 	} else if len(news) > 0 {
 		// Not worth holding the model back: it is told at the next message.
-		if st, err = c.Memory.Load(s.ID); err != nil {
-			return "", err
-		}
-		st.Pending = c.tell(ctx, news, joined)
-		if err := c.Memory.Save(s.ID, st); err != nil {
+		later := c.tell(ctx, news, joined)
+		if err := c.Memory.Update(s.ID, func(st *State) error { st.Pending = later; return nil }); err != nil {
 			return "", err
 		}
 	}
@@ -178,7 +178,7 @@ func (c *Core) BeforeEdit(ctx context.Context, s Session, subject string) (strin
 			return "", Refusal(fmt.Sprintf("Édition en attente : le sujet %q demande d'abord une déclaration. Appelle l'outil %s avec sujet=%q et pourquoi, puis refais l'édition.", subject, ToolIntent, subject))
 		}
 	}
-	news, err := c.unread(ctx, s, nil)
+	news, _, err := c.gather(ctx, s, nil)
 	if err != nil || len(news) == 0 {
 		return "", err
 	}
@@ -261,11 +261,7 @@ func (c *Core) Declare(ctx context.Context, s Session, tool string, args map[str
 		say += "\n"
 	}
 	// Even if the rest failed, it is announced: no reminder to say it again.
-	st, failed := c.Memory.Load(s.ID)
-	if failed == nil {
-		st.Announced = true
-		failed = c.Memory.Save(s.ID, st)
-	}
+	failed := c.Memory.Update(s.ID, func(st *State) error { st.Announced = true; return nil })
 	if err = errors.Join(err, failed); err != nil {
 		err = Incomplete{err}
 	}
@@ -318,18 +314,19 @@ func (c *Core) decide(ctx context.Context, s Session, subject, text string, repl
 // nothing has nothing to keep fresh.
 func (c *Core) Alive(ctx context.Context, s Session) error {
 	const often = 5 * time.Minute
-	st, err := c.Memory.Load(s.ID)
-	if err != nil || time.Since(st.Seen) < often {
-		return err
-	}
-	if known, err := s.subscriptions(ctx, c.Space); err != nil || len(known) == 0 {
-		return err
-	}
-	if err := s.alive(ctx, c.Space); err != nil {
-		return err
-	}
-	st.Seen = time.Now()
-	return c.Memory.Save(s.ID, st)
+	return c.Memory.Update(s.ID, func(st *State) error {
+		if time.Since(st.Seen) < often {
+			return nil
+		}
+		if known, err := s.subscriptions(ctx, c.Space); err != nil || len(known) == 0 {
+			return err
+		}
+		if err := s.alive(ctx, c.Space); err != nil {
+			return err
+		}
+		st.Seen = time.Now()
+		return nil
+	})
 }
 
 // Leave ends a session.
@@ -344,34 +341,60 @@ func (c *Core) follow(ctx context.Context, s Session, subjects []string) (string
 }
 
 // gather subscribes the session to subjects, and to those that they follow, and
-// returns what it has not been told. Joining a subject also brings everything already said about it.
+// returns what it has not been told. Joining a subject also brings everything
+// already said about it. All of it counts as told from then on: hooks that run
+// at the same time never return the same thing.
 func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news []ts.Tuple, joined bool, err error) {
-	before, err := s.subscriptions(ctx, c.Space)
-	if err != nil {
-		return nil, false, err
-	}
 	if len(subjects) > 0 {
-		list, err := c.Source.Subjects(ctx)
+		list, err := c.Source.Subjects(ctx) // may be slow: before the update
 		if err != nil {
 			return nil, false, err
 		}
 		subjects = withFollowed(subjects, list)
 	}
-	var added []string
-	for _, name := range subjects {
-		if slices.Contains(before, name) || slices.Contains(added, name) {
-			continue
+	err = c.Memory.Update(s.ID, func(st *State) error {
+		follows, err := s.subscriptions(ctx, c.Space)
+		if err != nil {
+			return err
 		}
-		if err := s.publish(ctx, c.Space, subscription, name, ""); err != nil {
-			return nil, false, err
+		var added []string
+		for _, name := range subjects {
+			if slices.Contains(follows, name) {
+				continue
+			}
+			if err := s.publish(ctx, c.Space, subscription, name, ""); err != nil {
+				return err
+			}
+			follows, added = append(follows, name), append(added, name)
 		}
-		added = append(added, name)
+		if len(follows) == 0 {
+			return nil // the cursor waits for the first subscription
+		}
+		var known []ts.Tuple
+		if joined = len(added) > 0; joined {
+			if known, _, err = s.others(ctx, c.Space, "", added); err != nil {
+				return err
+			}
+		}
+		// Read last: what is published in the meantime is not in known.
+		var next ts.Cursor
+		if news, next, err = s.others(ctx, c.Space, st.Cursor, follows); err != nil {
+			return err
+		}
+		st.Cursor = next
+		news = append(known, slices.DeleteFunc(news, func(t ts.Tuple) bool {
+			if slices.Contains(added, t[fSubject].(string)) {
+				// Neither twice, nor the end of a decision it never heard of.
+				return t[fKind] == replacement || slices.ContainsFunc(known, func(k ts.Tuple) bool { return slices.Equal(k, t) })
+			}
+			return t[fKind] == subscription
+		})...)
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
 	}
-	if news, err = c.unread(ctx, s, added); err != nil || len(added) == 0 {
-		return news, false, err
-	}
-	known, _, err := s.others(ctx, c.Space, "", added)
-	return append(known, news...), true, err
+	return news, joined, nil
 }
 
 func (c *Core) tell(ctx context.Context, news []ts.Tuple, joined bool) string {
@@ -383,25 +406,4 @@ func (c *Core) tell(ctx context.Context, news []ts.Tuple, joined bool) string {
 		title = "Déjà dit ou fait sur tes sujets. "
 	}
 	return title + quoted + "\n" + describe(news, lastSigns(ctx, c.Space))
-}
-
-// unread returns what the session has not been told about its subjects, except
-// those in but, and marks it as told.
-func (c *Core) unread(ctx context.Context, s Session, but []string) ([]ts.Tuple, error) {
-	subjects, err := s.subscriptions(ctx, c.Space)
-	if err != nil || len(subjects) == 0 {
-		return nil, err // the cursor waits for the first subscription
-	}
-	st, err := c.Memory.Load(s.ID)
-	if err != nil {
-		return nil, err
-	}
-	news, next, err := s.others(ctx, c.Space, st.Cursor, subjects)
-	if err != nil || next == st.Cursor {
-		return nil, err
-	}
-	st.Cursor = next
-	return slices.DeleteFunc(news, func(t ts.Tuple) bool {
-		return t[fKind] == subscription || slices.Contains(but, t[fSubject].(string))
-	}), c.Memory.Save(s.ID, st)
 }

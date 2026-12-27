@@ -62,8 +62,10 @@ type State struct {
 // Memory is the port to where states are kept. An unknown session has a zero
 // State.
 type Memory interface {
-	Load(session string) (State, error)
-	Save(session string, s State) error
+	// Update lets f read and change a state, and keeps the result unless f
+	// fails. An agent may run several hooks at once: what one does with a state
+	// is over before another sees it. So f must be quick, and not call Update.
+	Update(session string, f func(*State) error) error
 	Forget(session string) error
 }
 

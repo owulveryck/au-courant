@@ -396,7 +396,8 @@ func TestHalfPublishedDecisionIsNotSaidTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 	march := regexp.MustCompile(`[0-9a-f]{6}`).FindString(said)
-	if err := w.core.Memory.Save(s.ID, core.State{}); err != nil { // another turn
+	forget := func(st *core.State) error { *st = core.State{}; return nil }
+	if err := w.core.Memory.Update(s.ID, forget); err != nil { // another turn
 		t.Fatal(err)
 	}
 	w.core.Space = noReplacement{w.core.Space}
@@ -407,8 +408,9 @@ func TestHalfPublishedDecisionIsNotSaidTwice(t *testing.T) {
 	if told := core.NotDeclared(err); strings.Contains(told, "NON PUBLIÉ") || !strings.Contains(told, "ne la refais pas") || !strings.Contains(told, "disque plein") {
 		t.Fatal(told)
 	}
-	if st, err := w.core.Memory.Load(s.ID); err != nil || !st.Announced {
-		t.Fatalf("it would be asked to announce it again: %+v %v", st, err)
+	announced := false
+	if err := w.core.Memory.Update(s.ID, func(st *core.State) error { announced = st.Announced; return nil }); err != nil || !announced {
+		t.Fatalf("it would be asked to announce it again: %v", err)
 	}
 }
 
