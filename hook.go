@@ -51,6 +51,12 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 	var say string
 	if err == nil {
 		say, err = handle(ctx, in)
+		if err != nil && in.declares() != "" { // the model must know, whatever failed
+			if say != "" {
+				say += "\n"
+			}
+			say += core.NotDeclared(err)
+		}
 	}
 	var no core.Refusal
 	if copilot {
@@ -79,6 +85,15 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 		json.NewEncoder(stdout).Encode(msg)
 	}
 	return 0
+}
+
+// declares returns the form that the model has just filled in, or "".
+func (in hookInput) declares() string {
+	tool, ok := strings.CutPrefix(in.ToolName, "mcp__"+server+"__")
+	if _, known := core.Forms[tool]; !ok || !known || in.Event != "PostToolUse" {
+		return ""
+	}
+	return tool
 }
 
 // handle translates events of Claude Code into events of the core.
@@ -130,10 +145,8 @@ func handle(ctx context.Context, in hookInput) (string, error) {
 		if subject != "" {
 			return w.core.Edited(ctx, s, subject, w.rel(file))
 		}
-		if tool, ok := strings.CutPrefix(in.ToolName, "mcp__"+server+"__"); ok {
-			if _, ok := core.Forms[tool]; ok {
-				return w.core.Declare(ctx, s, tool, in.ToolInput)
-			}
+		if tool := in.declares(); tool != "" {
+			return w.core.Declare(ctx, s, tool, in.ToolInput)
 		}
 		return w.core.News(ctx, s)
 	case "Stop":

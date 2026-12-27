@@ -202,7 +202,25 @@ func (c *Core) News(ctx context.Context, s Session) (string, error) {
 	return c.follow(ctx, s, nil)
 }
 
-// Declare publishes a form filled in by the model.
+// Incomplete is a failure that came after the words were published.
+type Incomplete struct{ error }
+
+func (i Incomplete) Unwrap() error { return i.error }
+
+// NotDeclared tells the model what a failed declaration really did, so that it
+// neither believes it was heard nor says it twice.
+func NotDeclared(err error) string {
+	var after Incomplete
+	if errors.As(err, &after) {
+		return fmt.Sprintf("Attention : la publication a bien eu lieu, ne la refais pas, mais la suite a échoué : %v. "+
+			"Une décision qu'elle devait remplacer est peut-être encore en vigueur.", err)
+	}
+	return fmt.Sprintf("NON PUBLIÉ : les autres sessions n'en savent rien. Raison : %v. "+
+		"Si tu peux corriger ta déclaration, refais-la. Sinon, préviens la personne et continue ton travail.", err)
+}
+
+// Declare publishes a form filled in by the model, and says so: the tool itself
+// cannot. An error means that nothing was published, unless it is Incomplete.
 func (c *Core) Declare(ctx context.Context, s Session, tool string, args map[string]any) (string, error) {
 	f, ok := Forms[tool]
 	if !ok {
@@ -221,27 +239,37 @@ func (c *Core) Declare(ctx context.Context, s Session, tool string, args map[str
 		return "", err
 	}
 	if f.kind != decision {
-		return say, s.publish(ctx, c.Space, f.kind, subject, text)
+		if err := s.publish(ctx, c.Space, f.kind, subject, text); err != nil {
+			return say, err
+		}
+		if say != "" {
+			say = "\n" + say
+		}
+		return "Intention publiée." + say, nil
 	}
 	published, err := c.decide(ctx, s, subject, text, replaces)
+	if published == "" {
+		return say, err
+	}
 	if say != "" {
 		say += "\n"
 	}
-	say += published
-	if err != nil {
-		return say, err
+	// Even if the rest failed, it is announced: no reminder to say it again.
+	st, failed := c.Memory.Load(s.ID)
+	if failed == nil {
+		st.Announced = true
+		failed = c.Memory.Save(s.ID, st)
 	}
-	st, err := c.Memory.Load(s.ID)
-	if err != nil {
-		return say, err
+	if err = errors.Join(err, failed); err != nil {
+		err = Incomplete{err}
 	}
-	st.Announced = true
-	return say, c.Memory.Save(s.ID, st)
+	return say + published, err
 }
 
 // decide publishes a decision, then withdraws those it replaces. It is told
 // what still holds on the subject, in case it has forgotten one: a reference
-// that is unknown, or already replaced, does not lose the decision.
+// that is unknown, or already replaced, does not lose the decision. It says
+// nothing if, and only if, the decision was not published.
 func (c *Core) decide(ctx context.Context, s Session, subject, text string, replaces []string) (string, error) {
 	about := func() (map[string]ts.Tuple, []ts.Tuple, error) {
 		all, _, err := c.Space.Since(ctx, ts.Pattern{ts.String, ts.String, ts.String, subject, ts.String, ts.String}, "")

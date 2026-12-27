@@ -17,7 +17,7 @@ const server = "au-courant"
 
 // serveMCP offers the forms as MCP tools over stdio. It validates and writes
 // nothing: publishing is left to the PostToolUse hook, which knows for certain
-// which session is speaking. Every so often, it looks for a change in the list
+// which session is speaking. Its answer must not pass for a publication. Every so often, it looks for a change in the list
 // of subjects and tells the client.
 func serveMCP(ctx context.Context, src core.Source, every time.Duration, in io.Reader, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
@@ -62,6 +62,9 @@ func serveMCP(ctx context.Context, src core.Source, every time.Duration, in io.R
 		}
 	}
 }
+
+const validOnly = "Formulaire valide, pas encore publié. Un message d'au-courant confirme la publication. " +
+	"Sans ce message, considère que les autres sessions n'en savent rien et dis-le à la personne."
 
 func answer(ctx context.Context, src core.Source, line []byte) map[string]any {
 	var req struct {
@@ -117,7 +120,7 @@ func answer(ctx context.Context, src core.Source, line []byte) map[string]any {
 		if err != nil {
 			return fail(req.ID, -32603, err.Error())
 		}
-		text, bad := "Déclaration valide.", false
+		text, bad := validOnly, false
 		if _, _, _, err := f.Parse(req.Params.Arguments, subjects); err != nil {
 			text, bad = "Déclaration refusée : "+err.Error(), true
 		}

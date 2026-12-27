@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -118,7 +119,7 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	c, s = a.event("PreToolUse", "Edit", edit(da, "README.md"))
 	want(t, "outside any subject", c, s, 0)
 	c, s = a.event("PostToolUse", intent, map[string]any{"sujet": "auth", "pourquoi": "raccourcir\nles sessions"})
-	want(t, "a declares, alone", c, s, 0)
+	want(t, "a declares, alone", c, s, 0, "Intention publiée")
 	c, s = a.event("PreToolUse", "Edit", edit(da, "auth/new/x.go"))
 	want(t, "a edits", c, s, 0)
 	c, s = a.event("PreToolUse", "Edit", edit(da, "db/1.sql"))
@@ -233,7 +234,7 @@ func TestStaleInformation(t *testing.T) {
 	c, s = decide(a, "sortie à Lille", march, "ffffff")
 	want(t, "a mistakes", c, s, 0, "référence", march, "ffffff", "Restent en vigueur", "sortie en avril")
 	for _, bad := range []any{"mars", []any{3.0}} {
-		if c, s := a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": "x", "remplace": bad}); c != 1 || s == "" {
+		if c, s := a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": "x", "remplace": bad}); c != 0 || !strings.Contains(s, "NON PUBLIÉ") {
 			t.Errorf("%v: %d %q", bad, c, s)
 		}
 	}
@@ -281,7 +282,7 @@ func TestInvalidFormIsNeverPublished(t *testing.T) {
 		{"sujet": "auth", "pourquoi": strings.Repeat("x", 301)},
 		{"sujet": "auth", "pourquoi": "x", "session": "someone else"},
 	} {
-		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__au-courant__"+core.ToolIntent, in); c != 1 || s == "" {
+		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__au-courant__"+core.ToolIntent, in); c != 0 || !strings.Contains(s, "NON PUBLIÉ") || strings.Contains(s, "Intention publiée") {
 			t.Errorf("%v: %d %q", in, c, s)
 		}
 	}
@@ -304,6 +305,53 @@ func TestBrokenSpaceNeverStopsTheWork(t *testing.T) {
 	if c != 1 || s == "" {
 		t.Fatalf("%d %q", c, s)
 	}
+	// But the model must not believe that it was heard.
+	for tool, field := range map[string]string{core.ToolIntent: "pourquoi", core.ToolDecision: "decision"} {
+		c, s = actor{t, "s", da}.event("PostToolUse", "mcp__au-courant__"+tool, map[string]any{"sujet": "auth", field: "x"})
+		want(t, tool, c, s, 0, "NON PUBLIÉ", "space.jsonl")
+	}
+}
+
+// noReplacement is a space that fails between a decision and what it replaces.
+type noReplacement struct{ ts.Space }
+
+func (s noReplacement) Out(ctx context.Context, t ts.Tuple) error {
+	if t[0] == "remplacement" {
+		return errors.New("disque plein")
+	}
+	return s.Space.Out(ctx, t)
+}
+
+func TestHalfPublishedDecisionIsNotSaidTwice(t *testing.T) {
+	t.Parallel()
+	da, _ := worktrees(t)
+	w, err := openWorkspace(t.Context(), da)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := core.Session{ID: "s"}
+	decide := func(text string, replaces ...any) (string, error) {
+		return w.core.Declare(t.Context(), s, core.ToolDecision, map[string]any{"sujet": "auth", "decision": text, "remplace": replaces})
+	}
+	said, err := decide("mars")
+	if err != nil {
+		t.Fatal(err)
+	}
+	march := regexp.MustCompile(`[0-9a-f]{6}`).FindString(said)
+	if err := w.core.Memory.Save(s.ID, core.State{}); err != nil { // another turn
+		t.Fatal(err)
+	}
+	w.core.Space = noReplacement{w.core.Space}
+	said, err = decide("avril", march)
+	if err == nil || !strings.Contains(said, "Décision publiée") {
+		t.Fatalf("%q %v", said, err)
+	}
+	if told := core.NotDeclared(err); strings.Contains(told, "NON PUBLIÉ") || !strings.Contains(told, "ne la refais pas") || !strings.Contains(told, "disque plein") {
+		t.Fatal(told)
+	}
+	if st, err := w.core.Memory.Load(s.ID); err != nil || !st.Announced {
+		t.Fatalf("it would be asked to announce it again: %+v %v", st, err)
+	}
 }
 
 func TestMCP(t *testing.T) {
@@ -320,7 +368,7 @@ func TestMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	for i, w := range []string{`"protocolVersion":"2025-06-18"`, `"enum":["auth"]`, `"isError":false`, `"isError":true`, `-32601`} {
+	for i, w := range []string{`"protocolVersion":"2025-06-18"`, `"enum":["auth"]`, `pas encore publié`, `"isError":true`, `-32601`} {
 		if len(lines) != 5 || !strings.Contains(lines[i], w) {
 			t.Fatalf("%d lines, line %d lacks %s:\n%s", len(lines), i, w, out.String())
 		}
@@ -412,7 +460,7 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	c, s = say(f, "le lancement ?")
 	want(t, "fay arrives", c, s, 0, "finalement en avril")
 	c, s = f.event("PostToolUse", "mcp__au-courant__"+core.ToolIntent, map[string]any{"sujet": "lancement", "pourquoi": "écrire l'annonce"})
-	want(t, "fay has a plan", c, s, 0)
+	want(t, "fay has a plan", c, s, 0, "Intention publiée")
 	c, s = answered(e, "Voilà.")
 	want(t, "eve is not held back for a plan", c, s, 0)
 	if strings.Contains(s, "écrire l'annonce") {
@@ -508,7 +556,8 @@ case "${in%%subjects*}" in *ancien*) exit 3;; *"de auth, tranch"*) echo '{"subje
 		t.Fatal("the hook answers itself: ", again)
 	}
 
-	bob(map[string]any{"hook_event_name": "PostToolUse", "tool_name": "au-courant-" + core.ToolIntent, "tool_input": map[string]any{"sujet": "auth", "pourquoi": "accueil"}})
+	plan := map[string]any{"hook_event_name": "PostToolUse", "tool_name": "au-courant-" + core.ToolIntent, "tool_input": map[string]any{"sujet": "auth", "pourquoi": "accueil"}}
+	has(bob(plan), "additionalContext", "Intention publiée")
 	if said = bob(map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": file}); len(said) != 0 {
 		t.Fatal(said)
 	}
@@ -523,6 +572,8 @@ case "${in%%subjects*}" in *ancien*) exit 3;; *"de auth, tranch"*) echo '{"subje
 	if said = bob(map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": file}); len(said) != 0 {
 		t.Fatal(said)
 	}
+	plan["tool_name"] = "au-courant-" + core.ToolIntent
+	has(bob(plan), "additionalContext", "NON PUBLIÉ")
 }
 
 func TestSubjectsOpenAndClose(t *testing.T) {

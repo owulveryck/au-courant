@@ -29,7 +29,7 @@ A subject opened with `au-courant subject open` is a tuple `("sujet", name, desc
 
 `sujet` must be in the current list. The text is 1 to 300 characters long; line breaks are replaced by spaces. Any other field is refused. `remplace` is the list of the references being cancelled, empty if none. A reference that does not hold on this subject is reported to the agent, and the decision is published all the same.
 
-The tool only validates. The `PostToolUse` hook does the publishing.
+The tool only validates, and says so. The `PostToolUse` hook does the publishing, then confirms it to the agent: “Intention publiée” (published) or “Décision publiée”. If it fails, it says “NON PUBLIÉ” (not published), with the reason.
 
 ## Hooks
 
@@ -48,7 +48,7 @@ The tool only validates. The `PostToolUse` hook does the publishing.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | The action goes ahead |
+| 0 | The action goes ahead. A declaration that was not published is reported to the agent |
 | 1 | `au-courant` has a problem and reports it; the action goes ahead |
 | 2 | Edit held back, or announcement requested; the reason is given to the agent |
 

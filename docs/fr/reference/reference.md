@@ -29,7 +29,7 @@ Un sujet ouvert avec `au-courant subject open` est un tuple `("sujet", nom, desc
 
 `sujet` doit être dans la liste du moment. Le texte fait de 1 à 300 caractères ; les retours à la ligne sont remplacés par des espaces. Tout autre champ est refusé. `remplace` est la liste des références annulées, vide si aucune. Une référence qui n'est pas en vigueur sur ce sujet est signalée à l'agent, et la décision est publiée quand même.
 
-L'outil valide seulement. C'est le hook `PostToolUse` qui publie.
+L'outil valide seulement, et le dit. C'est le hook `PostToolUse` qui publie, puis le confirme à l'agent : « Intention publiée » ou « Décision publiée ». En cas d'échec, il lui dit « NON PUBLIÉ », avec la raison.
 
 ## Hooks
 
@@ -48,7 +48,7 @@ Les **nouveautés** sont les tuples des autres sessions, sur les sujets auxquels
 
 | Code de sortie | Sens |
 |---|---|
-| 0 | L'action continue |
+| 0 | L'action continue. Une déclaration non publiée est signalée à l'agent |
 | 1 | `au-courant` a un problème et le signale ; l'action continue |
 | 2 | Édition retenue, ou annonce demandée ; la raison est donnée à l'agent |
 
