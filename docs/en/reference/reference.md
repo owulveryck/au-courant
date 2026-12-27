@@ -46,6 +46,8 @@ The tool only validates, and says so. The `PostToolUse` hook does the publishing
 
 **What is new** means the tuples of other sessions, on the subjects the session is subscribed to, that it has not seen yet. Subscribing to a subject also shows everything already said about it.
 
+A hook can be killed before the agent gets its answer: what it had to say is then said again by the first event that comes more than 20 seconds later. If in doubt, the agent hears something twice rather than never.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | The action goes ahead. A declaration that was not published is reported to the agent |

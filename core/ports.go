@@ -57,6 +57,18 @@ type State struct {
 	Announced bool      `json:"announced"` // a decision was announced this turn
 	Pending   string    `json:"pending"`   // what to tell it at the next message
 	Seen      time.Time `json:"seen"`      // its last sign of life
+	Joined    []string  `json:"joined"`    // subjects whose past it has been told
+	Telling   []Telling `json:"telling"`   // what may not have reached it
+	Told      int       `json:"told"`      // how many times it was told something
+}
+
+// Telling is what a hook is about to say. A hook can be killed before it does:
+// what is not confirmed after a while is said again.
+type Telling struct {
+	ID       int       `json:"id"`
+	At       time.Time `json:"at"`
+	Text     string    `json:"text"`
+	Decision bool      `json:"decision"`
 }
 
 // Memory is the port to where states are kept. An unknown session has a zero

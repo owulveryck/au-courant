@@ -1,0 +1,24 @@
+{"type": "hook.start", "data": {"hookType": "sessionStart"}}
+{"type": "hook.start", "data": {"hookType": "userPromptSubmitted"}}
+{"type": "user.message", "data": {"content": "Do exactly these steps, one tool call at a time: read the file auth/token.go; call declare_intent with sujet \"auth\" and pourquoi \"add a comment\"; edit auth/token.go to add the line \"// Token.\" above the package line; create the file notes.txt containing \"hello\"; call declare_decision with sujet \"auth\", decision \"tokens are documented\" and remplace []; run the shell command: go version. Then answer: done."}}
+{"type": "assistant.message", "data": {"content": ""}}
+{"type": "hook.start", "data": {"hookType": "preToolUse"}}
+{"type": "hook.start", "data": {"hookType": "postToolUse"}}
+{"type": "assistant.message", "data": {"content": ""}}
+{"type": "hook.start", "data": {"hookType": "preToolUse"}}
+{"type": "hook.start", "data": {"hookType": "postToolUse"}}
+{"type": "assistant.message", "data": {"content": ""}}
+{"type": "hook.start", "data": {"hookType": "preToolUse"}}
+{"type": "hook.start", "data": {"hookType": "postToolUse"}}
+{"type": "assistant.message", "data": {"content": ""}}
+{"type": "hook.start", "data": {"hookType": "preToolUse"}}
+{"type": "hook.start", "data": {"hookType": "postToolUse"}}
+{"type": "assistant.message", "data": {"content": ""}}
+{"type": "hook.start", "data": {"hookType": "preToolUse"}}
+{"type": "hook.start", "data": {"hookType": "postToolUse"}}
+{"type": "assistant.message", "data": {"content": ""}}
+{"type": "hook.start", "data": {"hookType": "preToolUse"}}
+{"type": "hook.start", "data": {"hookType": "postToolUse"}}
+{"type": "assistant.message", "data": {"content": "Done."}}
+{"type": "hook.start", "data": {"hookType": "agentStop"}}
+{"type": "hook.start", "data": {"hookType": "sessionEnd"}}

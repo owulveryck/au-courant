@@ -119,31 +119,39 @@ func InForce(tuples []ts.Tuple) []ts.Tuple {
 
 // alive records a sign of life, in place of the previous one.
 func (s Session) alive(ctx context.Context, space ts.Space) error {
-	if err := withdraw(ctx, space, ts.Pattern{presence, s.ID, ts.String}); err != nil {
-		return err
-	}
-	return space.Out(ctx, ts.Tuple{presence, s.ID, time.Now().UTC().Format(time.RFC3339)})
+	return replace(ctx, space, ts.Pattern{presence, s.ID, ts.String}, ts.Tuple{presence, s.ID, time.Now().UTC().Format(time.RFC3339)})
 }
 
 // modified records that a file has changed. Only the last time is kept: it is
 // also the one that others have yet to hear about.
 func (s Session) modified(ctx context.Context, space ts.Space, subject, file string) error {
-	if err := withdraw(ctx, space, ts.Pattern{modif, s.ID, ts.String, subject, file, ts.String}); err != nil {
-		return err
-	}
-	return s.publish(ctx, space, modif, subject, file)
+	return replace(ctx, space, ts.Pattern{modif, s.ID, ts.String, subject, file, ts.String}, s.tuple(modif, subject, file))
 }
 
-// withdraw takes away the tuples that match p, which only this session writes.
-func withdraw(ctx context.Context, space ts.Space, p ts.Pattern) error {
-	mine, _, err := space.Since(ctx, p, "")
+// replace publishes t, then withdraws the earlier tuples that match p: stopped
+// halfway, it leaves one too many, not none.
+func replace(ctx context.Context, space ts.Space, p ts.Pattern, t ts.Tuple) error {
+	old, _, err := space.Since(ctx, p, "")
 	if err != nil {
 		return err
 	}
+	if err := space.Out(ctx, t); err != nil {
+		return err
+	}
+	for _, o := range old {
+		if err := withdraw(ctx, space, ts.Pattern(o), 1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// withdraw takes away n tuples that match p, which only this session writes.
+func withdraw(ctx context.Context, space ts.Space, p ts.Pattern, n int) error {
 	// Another hook of the session may be doing the same: never wait for long.
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	for range mine {
+	for range n {
 		if _, err := space.In(ctx, p); errors.Is(err, context.DeadlineExceeded) {
 			return nil
 		} else if err != nil {
@@ -194,7 +202,11 @@ func (s Session) leave(ctx context.Context, space ts.Space) error {
 		{subscription, s.ID, ts.String, ts.String, ts.String, ts.String},
 		{presence, s.ID, ts.String},
 	} {
-		if err := withdraw(ctx, space, p); err != nil {
+		mine, _, err := space.Since(ctx, p, "")
+		if err != nil {
+			return err
+		}
+		if err := withdraw(ctx, space, p, len(mine)); err != nil {
 			return err
 		}
 	}

@@ -46,6 +46,8 @@ L'outil valide seulement, et le dit. C'est le hook `PostToolUse` qui publie, pui
 
 Les **nouveautés** sont les tuples des autres sessions, sur les sujets auxquels la session est abonnée, qu'elle n'a pas encore vus. S'abonner à un sujet montre aussi tout ce qui en a déjà été dit.
 
+Un hook peut être tué avant que l'agent ait sa réponse : ce qu'il avait à dire est alors redit au premier événement qui arrive plus de 20 secondes après. En cas de doute, l'agent entend une chose deux fois plutôt que jamais.
+
 | Code de sortie | Sens |
 |---|---|
 | 0 | L'action continue. Une déclaration non publiée est signalée à l'agent |

@@ -31,8 +31,9 @@ type hookInput struct {
 // A classifier that takes longer is given up, and the work goes on.
 const patience = 12 * time.Second
 
-// runHook handles one event of Claude Code, or of Copilot. Exit code 2 holds the model back and
-// tells it why; 1 reports a failure of au-courant itself, which never stops the work.
+// runHook handles one event of Claude Code, or of Copilot. Exit code 2 holds the
+// model back and tells it why; 1 reports a failure of au-courant itself, which
+// never stops the work.
 func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int {
 	if os.Getenv(command.NestedEnv) != "" {
 		return 0
@@ -49,8 +50,17 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 		return 0
 	}
 	var say string
+	var delivered func() error
+	out := &checked{Writer: stdout}
+	stdout = out
+	defer func() {
+		// Too late to complain: at worst, it will be said again.
+		if delivered != nil && out.err == nil {
+			delivered()
+		}
+	}()
 	if err == nil {
-		say, err = handle(ctx, in)
+		say, delivered, err = handle(ctx, in)
 		if err != nil && in.declares() != "" { // the model must know, whatever failed
 			if say != "" {
 				say += "\n"
@@ -87,6 +97,18 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 	return 0
 }
 
+// checked remembers that something could not be written.
+type checked struct {
+	io.Writer
+	err error
+}
+
+func (c *checked) Write(b []byte) (int, error) {
+	n, err := c.Writer.Write(b)
+	c.err = errors.Join(c.err, err)
+	return n, err
+}
+
 // declares returns the form that the model has just filled in, or "".
 func (in hookInput) declares() string {
 	tool, ok := strings.CutPrefix(in.ToolName, "mcp__"+server+"__")
@@ -113,8 +135,9 @@ func (w *workspace) consulted(ctx context.Context, in hookInput) (string, error)
 	return w.subjectOf(file, subjects), nil
 }
 
-// handle translates events of Claude Code into events of the core.
-func handle(ctx context.Context, in hookInput) (string, error) {
+// handle finds the workspace of an event, and returns what to say, and what to
+// call once it is said.
+func handle(ctx context.Context, in hookInput) (say string, delivered func() error, err error) {
 	// An edit belongs to the workspace of its file, wherever the session is.
 	dir, file := in.Cwd, ""
 	switch in.ToolName {
@@ -132,11 +155,21 @@ func handle(ctx context.Context, in hookInput) (string, error) {
 	w, err := openWorkspace(ctx, dir)
 	if err != nil {
 		if file != "" {
-			return "", nil // a file outside any workspace
+			return "", nil, nil // a file outside any workspace
 		}
-		return "", err
+		return "", nil, err
 	}
 	s := core.Session{ID: in.SessionID, Branch: w.branch}
+	say, err = w.happens(ctx, s, in, file)
+	var no core.Refusal
+	if say != "" || errors.As(err, &no) { // a failure alone tells no news
+		delivered = func() error { return w.core.Delivered(s) }
+	}
+	return say, delivered, err
+}
+
+// happens translates events of Claude Code into events of the core.
+func (w *workspace) happens(ctx context.Context, s core.Session, in hookInput, file string) (string, error) {
 	subject := ""
 	if file != "" {
 		subjects, err := w.core.Source.Subjects(ctx)

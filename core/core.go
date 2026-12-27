@@ -11,13 +11,16 @@ import (
 	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
-// Core applies the rules. Its methods are the events of a session's life. Each
-// returns what the session should be told, if anything.
+// Core applies the rules, for one event at a time. Its methods are the events of
+// a session's life. Each returns what the session should be told, if anything.
+// Call Delivered once it has been: otherwise, it will be told again.
 type Core struct {
 	Space      ts.Space
 	Source     Source
 	Classifier Classifier // nil: subjects are only recognised by files
 	Memory     Memory
+
+	telling []int // what this event says, until Delivered
 }
 
 // Refusal is a reason to hold the model back. It is addressed to the model.
@@ -33,25 +36,73 @@ func (c *Core) Start(ctx context.Context, s Session) (string, error) {
 	if err != nil || len(subjects) == 0 {
 		return "", err
 	}
-	var others []ts.Tuple
-	err = c.Memory.Update(s.ID, func(st *State) error {
-		*st = State{}
-		others, st.Cursor, err = s.others(ctx, c.Space, "", nil)
-		return err
-	})
-	if err != nil {
-		return "", err
-	}
 	say := fmt.Sprintf("D'autres sessions travaillent en même temps que toi. Sujets suivis : %s.\n"+
 		"Une décision ou un fait nouveau qui concerne les autres s'annonce avec %s.", strings.Join(Names(subjects), ", "), ToolDecision)
 	if slices.ContainsFunc(subjects, func(s Subject) bool { return len(s.Paths) > 0 }) {
 		say += fmt.Sprintf("\nUn fichier qui dépend d'un sujet s'édite après une déclaration avec %s.", ToolIntent)
 	}
-	others = slices.DeleteFunc(others, func(t ts.Tuple) bool { return t[fKind] != intention && t[fKind] != decision })
-	if d := describe(others, lastSigns(ctx, c.Space)); d != "" {
-		say += "\nCe qu'elles ont déclaré. " + quoted + "\n" + d
+	declared := ""
+	err = c.update(s, func(st *State) error {
+		*st = State{Told: st.Told}
+		others, next, err := s.others(ctx, c.Space, "", nil)
+		if err != nil {
+			return err
+		}
+		if st.Joined, err = s.subscriptions(ctx, c.Space); err != nil {
+			return err
+		}
+		st.Cursor = next
+		others = slices.DeleteFunc(others, func(t ts.Tuple) bool { return t[fKind] != intention && t[fKind] != decision })
+		if d := describe(others, lastSigns(ctx, c.Space)); d != "" {
+			declared = "\nCe qu'elles ont déclaré. " + quoted + "\n" + d
+			c.say(st, strings.TrimSpace(declared), hasDecision(others))
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
 	}
-	return say, nil
+	return say + declared, nil
+}
+
+// lease is how long a hook may take to say what it has to. It is stopped before.
+const lease = 20 * time.Second
+
+// say notes in st what is about to be said.
+func (c *Core) say(st *State, text string, decision bool) {
+	st.Told++
+	st.Telling = append(st.Telling, Telling{ID: st.Told, At: time.Now(), Text: text, Decision: decision})
+	c.telling = append(c.telling, st.Told)
+}
+
+// update changes the state of a session. If that fails, nothing is about to be said.
+func (c *Core) update(s Session, f func(*State) error) error {
+	before := len(c.telling)
+	err := c.Memory.Update(s.ID, f)
+	if err != nil {
+		c.telling = c.telling[:before]
+	}
+	return err
+}
+
+// Delivered notes that the session has been told what the event returned.
+func (c *Core) Delivered(s Session) error {
+	if len(c.telling) == 0 {
+		return nil
+	}
+	return c.Memory.Update(s.ID, func(st *State) error {
+		c.confirm(st)
+		return nil
+	})
+}
+
+// confirm forgets what this event had to say.
+func (c *Core) confirm(st *State) {
+	st.Telling = slices.DeleteFunc(st.Telling, func(t Telling) bool { return slices.Contains(c.telling, t.ID) })
+}
+
+func hasDecision(tuples []ts.Tuple) bool {
+	return slices.ContainsFunc(tuples, func(t ts.Tuple) bool { return t[fKind] == decision })
 }
 
 // Prompt handles what the person has just said: the session is subscribed to
@@ -59,8 +110,10 @@ func (c *Core) Start(ctx context.Context, s Session) (string, error) {
 // results may be set.
 func (c *Core) Prompt(ctx context.Context, s Session, text string) (string, error) {
 	pending := ""
-	err := c.Memory.Update(s.ID, func(st *State) error {
-		pending = st.Pending
+	err := c.update(s, func(st *State) error {
+		if pending = st.Pending; pending != "" {
+			c.say(st, pending, false)
+		}
 		st.Prompt, st.Announced, st.Pending = text, false, ""
 		return nil
 	})
@@ -96,17 +149,21 @@ func (c *Core) Finish(ctx context.Context, s Session, answer string) (notice str
 	if !announced {
 		v, failed = c.classify(ctx, e)
 	}
-	news, joined, err := c.gather(ctx, s, v.Subjects)
+	news, decided, err := c.gather(ctx, s, v.Subjects)
 	if err != nil {
 		return "", errors.Join(err, failed)
 	}
 	var hold []string
-	if slices.ContainsFunc(news, func(t ts.Tuple) bool { return t[fKind] == decision }) {
-		hold = append(hold, c.tell(ctx, news, joined)+"\nSi cela change ta réponse, corrige-la. Sinon, ne la répète pas.")
-	} else if len(news) > 0 {
+	if decided {
+		hold = append(hold, news+"\nSi cela change ta réponse, corrige-la. Sinon, ne la répète pas.")
+	} else if news != "" {
 		// Not worth holding the model back: it is told at the next message.
-		later := c.tell(ctx, news, joined)
-		if err := c.Memory.Update(s.ID, func(st *State) error { st.Pending = later; return nil }); err != nil {
+		err := c.Memory.Update(s.ID, func(st *State) error {
+			st.Pending = news
+			c.confirm(st)
+			return nil
+		})
+		if err != nil {
 			return "", err
 		}
 	}
@@ -183,15 +240,15 @@ func (c *Core) BeforeEdit(ctx context.Context, s Session, subject string) (strin
 			return "", Refusal(fmt.Sprintf("Édition en attente : le sujet %q demande d'abord une déclaration. Appelle l'outil %s avec sujet=%q et pourquoi, puis refais l'édition.", subject, ToolIntent, subject))
 		}
 	}
-	news, _, err := c.gather(ctx, s, nil)
-	if err != nil || len(news) == 0 {
+	news, decided, err := c.gather(ctx, s, nil)
+	if err != nil {
 		return "", err
 	}
-	if slices.ContainsFunc(news, func(t ts.Tuple) bool { return t[fKind] == decision }) {
-		return "", Refusal("Édition en attente : une décision vient d'être publiée sur tes sujets. " + quoted + "\n" + describe(news, lastSigns(ctx, c.Space)) +
+	if decided {
+		return "", Refusal("Édition en attente : une décision a été publiée sur tes sujets.\n" + news +
 			"\nSi ton édition reste valable, refais-la telle quelle. Sinon, adapte-la.")
 	}
-	return c.tell(ctx, news, false), nil
+	return news, nil
 }
 
 // Edited records a fact: a file that depends on subject has changed.
@@ -343,28 +400,36 @@ func (c *Core) Leave(ctx context.Context, s Session) error {
 
 // follow subscribes the session to subjects and tells what is new.
 func (c *Core) follow(ctx context.Context, s Session, subjects []string) (string, error) {
-	news, joined, err := c.gather(ctx, s, subjects)
-	return c.tell(ctx, news, joined), err
+	news, _, err := c.gather(ctx, s, subjects)
+	return news, err
 }
 
 // gather subscribes the session to subjects, and to those that they follow, and
-// returns what it has not been told. Joining a subject also brings everything
-// already said about it. All of it counts as told from then on: hooks that run
-// at the same time never return the same thing.
-func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news []ts.Tuple, joined bool, err error) {
+// tells what it has not been told, and whether there is a decision in it. Joining
+// a subject also brings everything already said about it. All of it counts as
+// told from then on: hooks that run at the same time never say the same thing,
+// unless one of them did not live long enough to say it.
+func (c *Core) gather(ctx context.Context, s Session, subjects []string) (text string, decided bool, err error) {
 	if len(subjects) > 0 {
 		list, err := c.Source.Subjects(ctx) // may be slow: before the update
 		if err != nil {
-			return nil, false, err
+			return "", false, err
 		}
 		subjects = withFollowed(subjects, list)
 	}
-	err = c.Memory.Update(s.ID, func(st *State) error {
+	var texts []string
+	err = c.update(s, func(st *State) error {
+		for _, t := range slices.Clone(st.Telling) {
+			if time.Since(t.At) > lease {
+				st.Telling = slices.DeleteFunc(st.Telling, func(u Telling) bool { return u.ID == t.ID })
+				c.say(st, t.Text, t.Decision)
+				texts, decided = append(texts, t.Text), decided || t.Decision
+			}
+		}
 		follows, err := s.subscriptions(ctx, c.Space)
 		if err != nil {
 			return err
 		}
-		var added []string
 		for _, name := range subjects {
 			if slices.Contains(follows, name) {
 				continue
@@ -372,23 +437,29 @@ func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news [
 			if err := s.publish(ctx, c.Space, subscription, name, ""); err != nil {
 				return err
 			}
-			follows, added = append(follows, name), append(added, name)
+			follows = append(follows, name)
 		}
 		if len(follows) == 0 {
 			return nil // the cursor waits for the first subscription
 		}
+		// Not only the subjects of now: a hook may have stopped after it subscribed.
+		var added []string
+		for _, name := range follows {
+			if !slices.Contains(st.Joined, name) {
+				added = append(added, name)
+			}
+		}
 		var known []ts.Tuple
-		if joined = len(added) > 0; joined {
+		if len(added) > 0 {
 			if known, _, err = s.others(ctx, c.Space, "", added); err != nil {
 				return err
 			}
 		}
 		// Read last: what is published in the meantime is not in known.
-		var next ts.Cursor
-		if news, next, err = s.others(ctx, c.Space, st.Cursor, follows); err != nil {
+		news, next, err := s.others(ctx, c.Space, st.Cursor, follows)
+		if err != nil {
 			return err
 		}
-		st.Cursor = next
 		news = append(known, slices.DeleteFunc(news, func(t ts.Tuple) bool {
 			if slices.Contains(added, t[fSubject].(string)) {
 				// Neither twice, nor the end of a decision it never heard of.
@@ -396,21 +467,20 @@ func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news [
 			}
 			return t[fKind] == subscription
 		})...)
+		st.Cursor, st.Joined = next, follows
+		if len(news) > 0 {
+			title := "Nouveau sur tes sujets depuis ta dernière action. "
+			if len(added) > 0 {
+				title = "Déjà dit ou fait sur tes sujets. "
+			}
+			t := title + quoted + "\n" + describe(news, lastSigns(ctx, c.Space))
+			c.say(st, t, hasDecision(news))
+			texts, decided = append(texts, t), decided || hasDecision(news)
+		}
 		return nil
 	})
 	if err != nil {
-		return nil, false, err
+		return "", false, err
 	}
-	return news, joined, nil
-}
-
-func (c *Core) tell(ctx context.Context, news []ts.Tuple, joined bool) string {
-	if len(news) == 0 {
-		return ""
-	}
-	title := "Nouveau sur tes sujets depuis ta dernière action. "
-	if joined {
-		title = "Déjà dit ou fait sur tes sujets. "
-	}
-	return title + quoted + "\n" + describe(news, lastSigns(ctx, c.Space))
+	return strings.Join(texts, "\n"), decided, nil
 }
