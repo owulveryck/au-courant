@@ -6,6 +6,40 @@
 
 Vos agents IA travaillent chacun dans leur bulle. Ce qu'une session décide, les autres le découvrent à la PR, une fois le travail fait. `au-courant` transmet les décisions d'une session aux autres tant qu'elles peuvent encore en tenir compte, pour du code ou toute autre conversation de travail.
 
+## Démarrage rapide
+
+Il faut Go, tmux et [Claude Code](https://code.claude.com/docs) connecté.
+
+```sh
+git clone https://github.com/owulveryck/au-courant && cd au-courant
+make demo-team DEMO_LANG=fr
+```
+
+**Ce que vous allez voir** : trois vrais agents Claude Code écrivent du code en même temps, chacun sur sa branche.
+
+1. Alice remplace le champ `Price` par `PriceCents`, pendant que Bob écrit un panier et Carol un export, qui lisent tous deux `Price`.
+2. Des hooks transmettent la décision d'Alice à Bob et Carol pendant qu'ils travaillent.
+3. La branche d'Alice est fusionnée dans les leurs, et ils adaptent leur code.
+4. Les trois branches sont réunies, et la démo vérifie que le tout compile et passe ses tests.
+
+En haut, un panneau par agent : ce qu'il fait, et ce que les hooks lui disent. En bas, le classifieur et l'espace de tuples. Il faut environ une minute, un terminal large, et il n'y a rien à accepter.
+
+**Les autres démos** se lancent de la même façon, avec `DEMO_LANG=fr` pour le français :
+
+| Commande | Ce qu'elle fait | À accepter |
+|---|---|---|
+| `make demo-team` | Alice, Bob et Carol codent en même temps, sur trois branches | Rien |
+| `make demo` | Alice et Bob se parlent à tour de rôle, dans la vraie interface de Claude Code : Alice change la façon de se connecter, l'agent de Bob corrige son message d'accueil | Faire confiance au dossier |
+| `make demo-auto` | La même scène sans l'interface, avec tous les hooks affichés | Rien |
+| `make demo-mixte` | La même scène, avec Bob dans [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli) | Faire confiance au dossier, dans chaque agent |
+| `make demo-full` | Une scène plus longue, avec Copilot, qui explique au-courant : une question qui ne publie rien, une décision qui corrige le travail de l'autre, une autre qui la remplace. En gras, ce que chaque agent dit devoir à l'autre session : un repère, pas une preuve | Faire confiance au dossier, dans chaque agent |
+
+- **Rien n'est joué d'avance**, sauf ce que disent les personnes. Les agents peuvent donc réagir autrement d'une fois à l'autre.
+- **Les appels comptent dans votre usage** de Claude Code, et de Copilot pour les démos qui l'emploient.
+- **`Ctrl-q` quitte** et efface le dossier temporaire où tout se passe. Vos agents gardent leur historique habituel des sessions.
+
+Pour l'utiliser sur votre projet : [l'installer](#installer).
+
 ![Animation. Alice parle d'authentification ; le classifieur choisit ce sujet dans une liste fermée et le code l'inscrit dans l'espace de tuples. Bob parle du même sujet, et son agent écrit un message d'accueil qui demande un mot de passe. Alice décide : compte GitHub, pas de mot de passe. Le classifieur répond « impact : oui », l'agent d'Alice remplit un formulaire dont le sujet vient de la même liste, et le code publie la décision. Au message suivant de Bob, un hook la transmet à son agent, qui corrige le message d'accueil.](docs/assets/conversation.fr.svg)
 
 *Scène inventée : l'authentification n'existe pas encore dans au-courant. Pour voir de vrais agents se transmettre des décisions, dans une autre scène : [vidéo de Claude Code et GitHub Copilot côte à côte](docs/assets/demo-claude-copilot.fr.webm) (2 min 20, sans son).*
@@ -27,28 +61,15 @@ Bob prépare une sortie pour le 12 janvier. Dans une autre session, Alice la rep
 
 C'est encourageant, pas concluant : peu d'essais, sur un cas construit pour l'occasion. [Lire les essais](docs/fr/explication/premier-essai.md), y compris ce qu'ils ne montrent pas.
 
-## Essayer
+## En vidéo
 
-**Le voir en direct.** Deux vraies sessions Claude Code côte à côte dans tmux, avec le classifieur et l'espace partagé en dessous :
-
-```sh
-git clone https://github.com/owulveryck/au-courant && cd au-courant
-make demo DEMO_LANG=fr
-```
-
-Il faut environ une minute, et Go, tmux et Claude Code connecté : les appels comptent dans votre usage. Claude Code demande d'abord s'il peut faire confiance au dossier temporaire : choisissez *Yes* dans le panneau d'Alice. La démo tape ensuite ce que disent Alice et Bob ; ce que répondent les agents n'est pas écrit d'avance. Vous pouvez ensuite continuer vous-même avec l'un ou l'autre.
-
-`Ctrl-q` quitte et efface le dossier. Claude Code garde son historique habituel des deux sessions, et se souvient que le dossier était de confiance. `make demo-auto` fait la même chose sans l'interface : rien à accepter, et tous les hooks affichés.
-
-**Deux agents de marques différentes.** `make demo-mixte` place Alice dans Claude Code et Bob dans [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), sur le même espace. Chacun demande s'il peut faire confiance au dossier ; les appels de Bob comptent dans votre abonnement Copilot.
-
-**La démo qui s'explique elle-même.** `make demo-full DEMO_LANG=fr` joue une scène plus longue avec les deux mêmes agents. Alice, ingénieur, et Bob, product manager, préparent la démo que vous êtes en train de regarder, et disent quoi observer dans le panneau du bas : une question qui ne publie rien, une décision qui corrige le travail de l'autre, une autre qui la remplace. Les agents mettent en gras ce qu'ils écrivent à cause de l'autre session. Ils en jugent eux-mêmes : c'est un repère, pas une preuve. Le panneau du bas montre ce qui a vraiment été publié.
+La scène de `make demo-full` : Alice dans Claude Code, Bob dans GitHub Copilot CLI.
 
 [![Enregistrement de la démo. À gauche, Alice décide dans Claude Code que la démo d'au-courant se fera en direct, en 3 minutes, sans diaporama. À droite, Bob demande à GitHub Copilot CLI si l'invitation est toujours juste : l'agent la corrige, avec en gras ce qui vient d'Alice. Alice passe ensuite la durée à 5 minutes, et l'invitation finale en tient compte. En dessous, le classifieur et l'espace de tuples, où les décisions remplacées sont grisées.](docs/assets/demo-claude-copilot.fr.webp)](docs/assets/demo-claude-copilot.fr.webm)
 
 *2 min 20, sans son. Cliquez pour la vidéo complète.*
 
-**L'installer :**
+## Installer
 
 ```sh
 go install .

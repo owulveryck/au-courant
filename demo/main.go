@@ -7,6 +7,7 @@
 // With DEMO_FULL=1, the scene explains au-courant: Alice and Bob prepare this
 // very demo and say what to look at. Decisions go both ways, and the agents put
 // in bold what they owe to the other session.
+// With DEMO_TEAM=1, Alice, Bob and Carol write code at the same time: see team.go.
 // With DEMO_AUTO=1, they have no interface and need nobody: this program shows
 // what they say, and what the hooks tell them.
 package main
@@ -145,6 +146,7 @@ var (
 	auto  = os.Getenv("DEMO_AUTO") == "1"
 	mixed = os.Getenv("DEMO_BOB") == "copilot"
 	full  = os.Getenv("DEMO_FULL") == "1"
+	team  = os.Getenv("DEMO_TEAM") == "1"
 )
 
 func main() {
@@ -158,15 +160,22 @@ func main() {
 	if full {
 		play.subjects, play.style, play.lines = play.fullSubjects, play.fullStyle, play.fullLines
 	}
+	if team {
+		auto, mixed, full = false, false, false
+		play.subjects = crews[lang].subjects
+	}
 	err := fmt.Errorf("DEMO_LANG=%s: en or fr", lang)
 	if ok {
 		switch role := strings.Join(os.Args[1:], " "); role {
 		case "":
 			err = stage(play)
-		case "Alice", "Bob":
-			if auto {
+		case "Alice", "Bob", "Carol":
+			switch {
+			case team:
+				err = work(play, crews[lang], role)
+			case auto:
 				err = act(play, role)
-			} else {
+			default:
 				err = open(play, role)
 			}
 		case "hook":
@@ -174,7 +183,9 @@ func main() {
 		case "classify":
 			err = classify()
 		case "watch":
-			if !auto {
+			if team {
+				go integrate(crews[lang])
+			} else if !auto {
 				go direct(play)
 			}
 			err = watch(play)
@@ -199,6 +210,9 @@ func stage(play scene) (err error) {
 			return errors.New("DEMO_AUTO=1 only knows Claude Code")
 		}
 		tools = append(tools, "copilot")
+	}
+	if team {
+		tools = append(tools, "git")
 	}
 	for _, tool := range tools {
 		if _, err := exec.LookPath(tool); err != nil {
@@ -232,6 +246,9 @@ func stage(play scene) (err error) {
 	for _, event := range []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Stop", "SessionEnd"} {
 		hooks[event] = hook
 	}
+	if team {
+		hooks["PreToolUse"] = []any{map[string]any{"matcher": "Edit|Write|NotebookEdit", "hooks": hook[0].(map[string]any)["hooks"]}}
+	}
 	for name, v := range map[string]any{
 		".au-courant.json":      map[string]any{"subjects": play.subjects},
 		".mcp.json":             map[string]any{"mcpServers": map[string]any{"au-courant": map[string]any{"command": "au-courant", "args": []string{"mcp"}}}},
@@ -252,9 +269,15 @@ func stage(play scene) (err error) {
 		}
 	}
 
+	if team {
+		if err := (trees{dir}).prepare(); err != nil {
+			return err
+		}
+	}
+
 	// A server of its own: the sessions and settings of the user are left alone.
 	env := append(os.Environ(), "TMUX=", "DEMO_DIR="+dir, "DEMO_LANG="+lang, "DEMO_MODEL="+model,
-		"DEMO_ID_Alice="+uuid(), "DEMO_ID_Bob="+uuid(),
+		"DEMO_ID_Alice="+uuid(), "DEMO_ID_Bob="+uuid(), "DEMO_ID_Carol="+uuid(),
 		"AUCOURANT_CLASSIFIER=demo classify", "AUCOURANT_SPACE="+filepath.Join(dir, "space.jsonl"), "AUCOURANT_SUBJECTS=",
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	tmux := func(args ...string) *exec.Cmd {
@@ -265,13 +288,17 @@ func stage(play scene) (err error) {
 	defer func() { tmux("kill-server").Run() }()
 	// If the terminal is closed, tmux ends, and what follows still cleans up.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
-	cmd := tmux("new-session", "demo Alice", ";",
+	panes := []string{"new-session", "demo Alice", ";",
 		"set", "-g", "mouse", "on", ";", "set", "-g", "default-terminal", "screen-256color", ";",
-		"set", "-g", "status-left-length", "20", ";", "set", "-g", "status-left", " au-courant ", ";", "set", "-g", "status-right", " "+play.quit+" ", ";",
+		"set", "-g", "status-left-length", "20", ";", "set", "-g", "status-left", " au-courant ", ";", "set", "-g", "status-right", " " + play.quit + " ", ";",
 		"set", "-g", "window-status-current-format", "", ";",
 		"bind", "-n", "C-q", "kill-server", ";",
 		"split-window", "-v", "-l", "15", "demo watch", ";",
-		"select-pane", "-t", "0", ";", "split-window", "-h", "demo Bob", ";", "select-pane", "-t", "0")
+		"select-pane", "-t", "0", ";", "split-window", "-h", "-l", "50%", "demo Bob", ";"}
+	if team {
+		panes = append(panes, "resize-pane", "-t", "0", "-x", "33%", ";", "split-window", "-h", "-l", "50%", "demo Carol", ";")
+	}
+	cmd := tmux(append(panes, "select-pane", "-t", "0")...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil && tmux("has-session").Run() == nil {
 		return err // otherwise it was only closed
@@ -288,7 +315,7 @@ func uuid() string {
 
 // named puts names in place of session identifiers.
 func named(s string) string {
-	for _, who := range []string{"Alice", "Bob"} {
+	for _, who := range people {
 		if id := os.Getenv("DEMO_ID_" + who); len(id) > 8 {
 			s = strings.NewReplacer(id, who, "session "+id[:8], who).Replace(s)
 		}
@@ -603,6 +630,10 @@ func turn(play scene, events *bufio.Reader) error {
 				case "text":
 					fmt.Printf("\n%s%sAgent%s\n%s\n", bold, blue, reset, wrap(b.Text))
 				case "tool_use":
+					if !strings.HasPrefix(b.Name, "mcp__au-courant__") {
+						fmt.Printf("%s· %s%s\n", dim, step(b.Name, b.Input), reset)
+						continue
+					}
 					fmt.Printf("\n%s%s▸ %s : %s%s\n", bold, green, play.form, strings.TrimPrefix(b.Name, "mcp__au-courant__"), reset)
 					for _, k := range []string{"sujet", "pourquoi", "decision", "remplace"} {
 						if v, ok := b.Input[k]; ok {
@@ -613,7 +644,11 @@ func turn(play scene, events *bufio.Reader) error {
 			}
 		case e.Subtype == "hook_response" && e.Event != "SessionStart":
 			if text, _ := said(e.Exit, []byte(e.Stdout), e.Stderr); text != "" {
-				fmt.Printf("\n%s%s▸ hook %s%s\n%s%s%s\n", bold, amber, e.Event, reset, amber, wrap(text), reset)
+				held := ""
+				if e.Exit == 2 && team {
+					held = " " + crews[lang].held
+				}
+				fmt.Printf("\n%s%s▸ hook %s%s%s\n%s%s%s\n", bold, amber, e.Event, held, reset, amber, wrap(text), reset)
 			}
 		}
 	}
@@ -718,6 +753,9 @@ func watch(play scene) error {
 		}
 		if full { // the decisions are the story: the rest would push them out
 			tuples = slices.DeleteFunc(tuples, func(t tuplespace.Tuple) bool { return t[0] != "décision" })
+		}
+		if team { // what they say, not every file and subscription
+			tuples = slices.DeleteFunc(tuples, func(t tuplespace.Tuple) bool { return t[0] != "décision" && t[0] != "intention" })
 		}
 		for _, t := range tuples[max(0, len(tuples)-5):] {
 			color, after := "", ""

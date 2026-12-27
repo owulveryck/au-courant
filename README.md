@@ -6,6 +6,40 @@
 
 Your AI agents each work in their own bubble. What one session decides, the others find out at the PR, once the work is done. `au-courant` carries decisions from one session to the others while they can still use them, for code or any other working conversation.
 
+## Quickstart
+
+You need Go, tmux, and [Claude Code](https://code.claude.com/docs) signed in.
+
+```sh
+git clone https://github.com/owulveryck/au-courant && cd au-courant
+make demo-team
+```
+
+**What you will see**: three real Claude Code agents write code at the same time, each on its own branch.
+
+1. Alice replaces the `Price` field with `PriceCents`, while Bob writes a cart and Carol an export, which both read `Price`.
+2. Hooks pass Alice's decision on to Bob and Carol while they work.
+3. Alice's branch is merged into theirs, and they adapt their code.
+4. The three branches are brought together, and the demo checks that the whole compiles and passes its tests.
+
+At the top, one pane per agent: what it does, and what the hooks tell it. At the bottom, the classifier and the tuple space. It takes about a minute and a wide terminal, and there is nothing to accept.
+
+**The other demos** start the same way. Add `DEMO_LANG=fr` for French:
+
+| Command | What it does | To accept |
+|---|---|---|
+| `make demo-team` | Alice, Bob and Carol write code at the same time, on three branches | Nothing |
+| `make demo` | Alice and Bob take turns, in the real interface of Claude Code: Alice changes how people sign in, and Bob's agent corrects its welcome message | Trusting the folder |
+| `make demo-auto` | The same scene without the interface, with every hook shown | Nothing |
+| `make demo-mixed` | The same scene, with Bob in [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli) | Trusting the folder, in each agent |
+| `make demo-full` | A longer scene, with Copilot, which explains au-courant: a question that publishes nothing, a decision that corrects the other's work, another that replaces it. In bold, what each agent says it owes to the other session: a pointer, not proof | Trusting the folder, in each agent |
+
+- **Nothing is staged**, except what the people say. Agents may therefore react differently from one run to the next.
+- **The calls count towards your usage** of Claude Code, and of Copilot for the demos that use it.
+- **`Ctrl-q` quits** and erases the temporary folder where everything happens. Your agents keep their usual history of the sessions.
+
+To use it on your own project: [install it](#install).
+
 ![Animation. Alice talks about authentication; the classifier picks this subject from a closed list and code records it in the tuple space. Bob talks about the same subject, and Bob's agent writes a welcome message that asks for a password. Alice decides: GitHub account, no password. The classifier answers "impact: yes", Alice's agent fills in a form whose subject comes from the same list, and code publishes the decision. At Bob's next message, a hook passes it to Bob's agent, which corrects the welcome message.](docs/assets/conversation.en.svg)
 
 *A made-up scene: authentication does not exist in au-courant yet. To see real agents pass decisions on, in another scene: [video of Claude Code and GitHub Copilot side by side](docs/assets/demo-claude-copilot.en.webm) (2 min 10, no sound).*
@@ -27,28 +61,15 @@ Bob is planning a release for 12 January. In another session, Alice moves it to 
 
 Encouraging, not conclusive: few runs, on a case built for the occasion. [Read the trials](docs/en/explanation/first-trial.md), including what they do not show.
 
-## Try it
+## On video
 
-**See it live.** Two real Claude Code sessions side by side in tmux, with the classifier and the shared space below:
-
-```sh
-git clone https://github.com/owulveryck/au-courant && cd au-courant
-make demo
-```
-
-It takes about a minute, and needs Go, tmux, and Claude Code signed in: the calls count towards your usage. Claude Code first asks whether to trust the temporary folder: choose *Yes* in Alice's pane. The demo then types what Alice and Bob say; what the agents answer is not written in advance. Afterwards, carry on with either of them yourself.
-
-`Ctrl-q` quits and erases the folder. Claude Code keeps its usual history of both sessions, and remembers that the folder was trusted. `make demo-auto` does the same without the interface: nothing to accept, and every hook shown.
-
-**Two agents of different makes.** `make demo-mixed` puts Alice in Claude Code and Bob in [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), on the same space. Each asks whether to trust the folder; Bob's calls count towards your Copilot plan.
-
-**The demo that explains itself.** `make demo-full` plays a longer scene with the same two agents. Alice, an engineer, and Bob, a product manager, prepare the very demo you are watching, and say what to look at in the pane below: a question that publishes nothing, a decision that corrects the other's work, another that replaces it. The agents put in bold what they write because of the other session. They judge that themselves, so take it as a pointer, not as proof: the pane below shows what was really published.
+The scene of `make demo-full`: Alice in Claude Code, Bob in GitHub Copilot CLI.
 
 [![Recording of the demo. On the left, Alice decides in Claude Code that the au-courant demo will be live, in 3 minutes, without slides. On the right, Bob asks GitHub Copilot CLI whether the invitation is still right: the agent corrects it, with what comes from Alice in bold. Alice then changes the length to 5 minutes, and the final invitation follows. Below, the classifier and the tuple space, where the replaced decision is greyed out.](docs/assets/demo-claude-copilot.en.webp)](docs/assets/demo-claude-copilot.en.webm)
 
 *2 min 10, no sound. Click for the full video.*
 
-**Install it:**
+## Install
 
 ```sh
 go install .
