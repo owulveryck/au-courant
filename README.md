@@ -6,7 +6,7 @@ Faire en sorte que les sessions de travail des agents se disent ce qu'elles font
 
 > Prototype. L'espace de tuples est une interface. La seule implémentation fournie est un fichier local jetable, pour essayer sur une machine.
 
-![Animation. Sans llm-linda, Alice supprime Lookup pendant que Bob écrit du code qui l'appelle ; au merge, rien ne compile. Avec llm-linda, chacun déclare son intention, la décision d'Alice est montrée à l'agent de Bob avant son édition, et il s'adapte.](docs/assets/principe.fr.svg)
+![Animation. Sans llm-linda : l'agent d'Alice renomme Lookup en Parse, celui de Bob l'ignore et appelle Lookup ; une fois les branches réunies, le code ne compile pas. Avec llm-linda : la décision est publiée dans un espace partagé, un hook la montre à l'agent de Bob avant qu'il écrive, il appelle Parse, et le code compile.](docs/assets/principe.fr.svg)
 
 ## Le problème
 

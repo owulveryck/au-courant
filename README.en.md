@@ -6,7 +6,7 @@ Getting agents' working sessions to tell each other what they are doing, and to 
 
 > Prototype. The tuple space is an interface. The only implementation provided is a throwaway local file, to try things on one machine. Messages shown to the agent are in French.
 
-![Animation. Without llm-linda, Alice removes Lookup while Bob writes code that calls it; at the merge, nothing compiles. With llm-linda, everyone declares an intention, Alice's decision is shown to Bob's agent before its edit, and it adapts.](docs/assets/principe.en.svg)
+![Animation. Without llm-linda: Alice's agent renames Lookup to Parse, Bob's agent does not know and calls Lookup; once the branches are put together, the code does not compile. With llm-linda: the decision is published in a shared space, a hook shows it to Bob's agent before it writes, it calls Parse, and the code compiles.](docs/assets/principe.en.svg)
 
 ## The problem
 
