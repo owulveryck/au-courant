@@ -96,6 +96,23 @@ func (in hookInput) declares() string {
 	return tool
 }
 
+// consulted returns the subject of the file that was read, or "". Unlike an
+// edit, it only counts in the workspace of the session.
+func (w *workspace) consulted(ctx context.Context, in hookInput) (string, error) {
+	file, _ := in.ToolInput["file_path"].(string)
+	if file == "" {
+		return "", nil
+	}
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(in.Cwd, file)
+	}
+	subjects, err := w.core.Source.Subjects(ctx)
+	if err != nil {
+		return "", err
+	}
+	return w.subjectOf(file, subjects), nil
+}
+
 // handle translates events of Claude Code into events of the core.
 func handle(ctx context.Context, in hookInput) (string, error) {
 	// An edit belongs to the workspace of its file, wherever the session is.
@@ -147,6 +164,15 @@ func handle(ctx context.Context, in hookInput) (string, error) {
 		}
 		if tool := in.declares(); tool != "" {
 			return w.core.Declare(ctx, s, tool, in.ToolInput)
+		}
+		if in.ToolName == "Read" {
+			subject, err := w.consulted(ctx, in)
+			if err != nil {
+				return "", err
+			}
+			if subject != "" {
+				return w.core.Consulted(ctx, s, subject)
+			}
 		}
 		return w.core.News(ctx, s)
 	case "Stop":

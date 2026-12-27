@@ -157,6 +157,64 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	}
 }
 
+// Whoever works on a subject hears about those it follows, and only those.
+func TestFollowedSubjects(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	config := `{"subjects":[{"name":"cart","follows":["catalog","later"]},{"name":"catalog","follows":["tax"]},{"name":"tax"}]}`
+	if err := os.WriteFile(filepath.Join(dir, configName), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, b := actor{t, "session-a", dir}, actor{t, "session-b", dir}
+	declare := func(who actor, tool, subject, field, text string) (int, string) {
+		return who.event("PostToolUse", "mcp__au-courant__"+tool, map[string]any{"sujet": subject, field: text})
+	}
+	declare(a, core.ToolDecision, "catalog", "decision", "prix en centimes")
+	declare(a, core.ToolDecision, "tax", "decision", "TVA à part")
+	c, s := declare(b, core.ToolIntent, "cart", "pourquoi", "calculer le total")
+	want(t, "b hears about the catalog", c, s, 0, "prix en centimes", "Intention publiée")
+	if strings.Contains(s, "TVA") {
+		t.Fatalf("the subjects followed in turn are too far: %q", s)
+	}
+	declare(a, core.ToolDecision, "catalog", "decision", "Price disparaît")
+	c, s = b.event("PreToolUse", "Write", edit(dir, "cart.go"))
+	want(t, "b must read what comes next", c, s, 2, "Price disparaît")
+
+	// The other way round, nothing: the catalog does not depend on the cart.
+	d := actor{t, "session-d", dir}
+	c, s = declare(d, core.ToolIntent, "catalog", "pourquoi", "renommer")
+	want(t, "d works on the catalog", c, s, 0, "Price disparaît")
+	if strings.Contains(s, "calculer le total") {
+		t.Fatalf("d does not follow the cart: %q", s)
+	}
+}
+
+// Code that reads a file may depend on it: the session hears about its subject.
+func TestReadingAFileSubscribes(t *testing.T) {
+	t.Parallel()
+	da, db := worktrees(t)
+	a, b := actor{t, "session-a", da}, actor{t, "session-b", db}
+	decide := func(text string) {
+		t.Helper()
+		c, s := a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": text, "remplace": []any{}})
+		want(t, "a decides", c, s, 0, "Décision publiée")
+	}
+	decide("le jeton est un JWT")
+	c, s := b.event("PostToolUse", "Read", edit(db, "README.md"))
+	want(t, "a file without subject", c, s, 0)
+	c, s = b.event("PostToolUse", "Read", edit(t.TempDir(), "auth/x.go"))
+	want(t, "a file from elsewhere", c, s, 0)
+	c, s = b.event("PostToolUse", "Read", map[string]any{"file_path": "auth/token.go"})
+	want(t, "b reads, and hears what was decided", c, s, 0, "le jeton est un JWT")
+	c, s = b.event("PostToolUse", "Read", edit(db, "auth/other.go"))
+	want(t, "only once", c, s, 0)
+	decide("Lookup disparaît")
+	c, s = b.event("PreToolUse", "Write", edit(db, "cart/cart.go"))
+	want(t, "b must read what comes next", c, s, 2, "Lookup disparaît")
+	c, s = b.event("PreToolUse", "Edit", edit(db, "auth/token.go"))
+	want(t, "reading is not declaring", c, s, 2, core.ToolIntent)
+}
+
 // Many modified files are cut short, but never hide what sessions say.
 func TestModifsDoNotHideADecision(t *testing.T) {
 	t.Parallel()

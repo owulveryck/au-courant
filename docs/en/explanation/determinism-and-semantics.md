@@ -62,7 +62,7 @@ An edit is held back in two cases: the file depends on a subject for which the a
 - **A message too short to be understood alone**, like "yes, do it", only subscribes at the end of the answer, when the whole exchange is read again. Until then, the agent works without the news of the subject.
 - **Each message waits for the classifier**, about 2 seconds with the one provided, and so does the end of the answer.
 - **Two sessions can decide** opposite things at the same time. Each will see it afterwards, neither will have avoided it.
-- **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported.
+- **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported, and a file read with `cat` does not subscribe the session to its subject.
 - **After a crash, the intention stays**, reported as idle after 30 minutes. A session busy with a very long command is reported in the same way.
 - **A decision does not expire by itself.** If nobody announces that it no longer holds, it is still passed on, with its date.
 - **A tuple is text read by an agent.** It is presented as information, not as an instruction, which reduces the risk of manipulation without removing it.

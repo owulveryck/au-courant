@@ -20,7 +20,8 @@ In `.au-courant.json`, at the root:
 ```
 
 - The **description** is for the classifier: one sentence that tells this subject from the others.
-- **Paths** are optional. A subject that has some is also recognised by the files being edited, and requires a declaration before the first edit.
+- **Paths** are optional. A subject that has some is also recognised by the files being edited, and requires a declaration before the first edit. Reading one of these files is enough to follow the subject, with nothing to declare.
+- **Dependencies** (`follows`) are optional: with `"follows": ["auth"]`, whoever works on this subject also hears what is decided about `auth`. Useful when some code uses another.
 
 To open or close a subject along the way, without touching the file:
 

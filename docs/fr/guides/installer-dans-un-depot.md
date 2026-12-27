@@ -20,7 +20,8 @@ Dans `.au-courant.json`, à la racine :
 ```
 
 - La **description** sert au classifieur : une phrase qui distingue ce sujet des autres.
-- Les **chemins** (`paths`) sont facultatifs. Un sujet qui en a est aussi reconnu par les fichiers édités, et demande une déclaration avant la première édition.
+- Les **chemins** (`paths`) sont facultatifs. Un sujet qui en a est aussi reconnu par les fichiers édités, et demande une déclaration avant la première édition. Lire un de ces fichiers suffit à suivre le sujet, sans rien déclarer.
+- Les **dépendances** (`follows`) sont facultatives : avec `"follows": ["auth"]`, qui travaille sur ce sujet apprend aussi ce qui se décide sur `auth`. Utile quand un code en utilise un autre.
 
 Pour ouvrir ou fermer un sujet en cours de route, sans toucher au fichier :
 

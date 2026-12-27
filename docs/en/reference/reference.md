@@ -40,7 +40,7 @@ The tool only validates, and says so. The `PostToolUse` hook does the publishing
 | `SessionStart` | Recalls the rules, shows the intentions and decisions of others |
 | `UserPromptSubmit` | Has the subjects of the message recognised, subscribes the session to them, shows what is new |
 | `PreToolUse` | Holds the edit back if the file depends on an undeclared subject, or if an unread decision has just arrived; otherwise, shows what is new |
-| `PostToolUse` | Publishes a `modif` or a declaration, then shows what is new |
+| `PostToolUse` | Publishes a `modif` or a declaration. If the agent read a file with `Read`, subscribes the session to its subject. Then shows what is new |
 | `Stop` | Has the whole exchange judged and subscribes the session to its subjects. Holds the agent back only once if it has not read a decision, or seems to have forgotten an announcement. If the exchange matters but fits no subject, tells the person |
 | `SessionEnd` | Withdraws the session's intentions and subscriptions |
 
@@ -69,7 +69,7 @@ A pattern has as many fields as the tuple. `'?'` accepts any value; keep the quo
 
 ## Configuration
 
-`.au-courant.json`, at the root of the repository: `subjects` is a list of `{"name", "description", "paths"}`, where `paths` is optional. A path ending in `/` covers a whole folder. Otherwise, it is a pattern where `*` does not cross `/`. The first subject that covers a file wins. Without any subject, `au-courant` does nothing.
+`.au-courant.json`, at the root of the repository: `subjects` is a list of `{"name", "description", "paths", "follows"}`, where `paths` and `follows` are optional. `follows` names the subjects this one depends on: subscribing to it also subscribes to them, but not to those they follow in turn. `au-courant subject` points out an unknown name. A path ending in `/` covers a whole folder. Otherwise, it is a pattern where `*` does not cross `/`. The first subject that covers a file wins. Without any subject, `au-courant` does nothing.
 
 | Variable | Role |
 |---|---|

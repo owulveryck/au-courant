@@ -14,10 +14,13 @@ import (
 
 // Subject is something sessions can work on. Paths is optional: a subject with
 // paths is recognised by the files being edited, any other by a Classifier.
+// Follows names the subjects this one depends on: whoever joins it hears about
+// them too, but not about those that they follow in turn.
 type Subject struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
 	Paths       []string `json:"paths,omitempty"`
+	Follows     []string `json:"follows,omitempty"`
 }
 
 // Source is the port to the list of subjects. The list may change at any time.
@@ -94,6 +97,18 @@ func Names(subjects []Subject) []string {
 		names[i] = s.Name
 	}
 	return names
+}
+
+// withFollowed adds to names the subjects that they follow. One that is not in
+// the list is kept: it may be opened later.
+func withFollowed(names []string, subjects []Subject) []string {
+	all := slices.Clone(names)
+	for _, s := range subjects {
+		if slices.Contains(names, s.Name) {
+			all = append(all, s.Follows...)
+		}
+	}
+	return all
 }
 
 // SpaceSubjects is a Source that keeps subjects in the space itself, as

@@ -197,6 +197,12 @@ func (c *Core) Edited(ctx context.Context, s Session, subject, file string) (str
 	return c.News(ctx, s)
 }
 
+// Consulted subscribes the session to the subject of a file it has read: what it
+// does next may depend on it. Nothing has to be declared for that.
+func (c *Core) Consulted(ctx context.Context, s Session, subject string) (string, error) {
+	return c.follow(ctx, s, []string{subject})
+}
+
 // News tells what is new on the session's subjects.
 func (c *Core) News(ctx context.Context, s Session) (string, error) {
 	return c.follow(ctx, s, nil)
@@ -337,12 +343,19 @@ func (c *Core) follow(ctx context.Context, s Session, subjects []string) (string
 	return c.tell(ctx, news, joined), err
 }
 
-// gather subscribes the session to subjects and returns what it has not been
-// told. Joining a subject also brings everything already said about it.
+// gather subscribes the session to subjects, and to those that they follow, and
+// returns what it has not been told. Joining a subject also brings everything already said about it.
 func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news []ts.Tuple, joined bool, err error) {
 	before, err := s.subscriptions(ctx, c.Space)
 	if err != nil {
 		return nil, false, err
+	}
+	if len(subjects) > 0 {
+		list, err := c.Source.Subjects(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		subjects = withFollowed(subjects, list)
 	}
 	var added []string
 	for _, name := range subjects {

@@ -62,7 +62,7 @@ Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequ
 - **Un message trop court pour être compris seul**, comme « oui, fais-le », n'abonne qu'à la fin de la réponse, quand l'échange entier est relu. D'ici là, l'agent travaille sans les nouvelles du sujet.
 - **Chaque message attend le classifieur**, environ 2 secondes avec celui qui est fourni, et la fin de la réponse aussi.
 - **Deux sessions peuvent décider en même temps** des choses contraires. Chacune le verra ensuite, aucune ne l'aura évité.
-- **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé.
+- **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé, et un fichier lu avec `cat` n'abonne pas la session à son sujet.
 - **Après un crash, l'intention reste**, signalée comme inactive au bout de 30 minutes. Une session occupée par une très longue commande est signalée de la même façon.
 - **Une décision ne se périme pas seule.** Si personne n'annonce qu'elle ne vaut plus, elle est toujours transmise, avec sa date.
 - **Un tuple est du texte lu par un agent.** Il est présenté comme une information et non une consigne, ce qui réduit le risque de manipulation sans l'éliminer.

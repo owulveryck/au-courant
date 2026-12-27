@@ -78,6 +78,13 @@ func subject(ctx context.Context, args []string) error {
 		subjects, err := w.core.Source.Subjects(ctx)
 		for _, s := range subjects {
 			fmt.Printf("%s : %s\n", s.Name, s.Description)
+			for _, f := range s.Follows {
+				note := ""
+				if !slices.Contains(core.Names(subjects), f) {
+					note = " (sujet inconnu)"
+				}
+				fmt.Printf("  suit %s%s\n", f, note)
+			}
 		}
 		return err
 	case len(args) == 3 && args[0] == "open":
