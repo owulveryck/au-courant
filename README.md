@@ -80,6 +80,22 @@ Sessions do not message each other. They publish *tuples* in a shared space, and
 
 The core knows nothing of Claude Code, Git or files. Your tickets can provide the subjects, your program can be the classifier, and your backend can link a whole team: [plug in an adapter](docs/en/how-to/plug-in-an-adapter.md).
 
+## How does it compare to AI-DLC?
+
+[Collaborative AI-DLC](https://github.com/aws-samples/sample-collaborative-ai-dlc), an open source sample from AWS, starts from the same observation: what one session decides is lost to the others. The answer is different.
+
+| | Collaborative AI-DLC | au-courant |
+|---|---|---|
+| What it is | A platform to deploy in your AWS account | A command and hooks |
+| Where agents work | In the cloud, started by an orchestrator | In everyone's usual session |
+| Method | AI-DLC, from requirements to PR, with human approvals | None imposed |
+| What passes from one piece of work to another | Team knowledge, supplied when a stage starts | Decisions, passed on at the next message or action |
+| Scope today | A team | A single machine |
+
+**Choose AI-DLC** to have a team and its agents work in a shared framework, with approvals, traceability and cost tracking. **Choose au-courant** to keep independent sessions informed while they work, without changing tools.
+
+*Based on the AI-DLC documentation and code in December 2026, without deploying it.*
+
 ## Documentation
 
 - **Learn**: [Getting started](docs/en/tutorial/getting-started.md)

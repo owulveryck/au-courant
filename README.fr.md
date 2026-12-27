@@ -80,6 +80,22 @@ Les sessions ne s'envoient pas de messages. Elles publient des *tuples* dans un 
 
 Le cœur ne connaît ni Claude Code, ni Git, ni les fichiers. Vos tickets peuvent fournir les sujets, votre programme servir de classifieur, et votre backend relier toute une équipe : [brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md).
 
+## Et par rapport à AI-DLC ?
+
+[Collaborative AI-DLC](https://github.com/aws-samples/sample-collaborative-ai-dlc), un exemple open source d'AWS, part du même constat : ce qui se décide dans une session se perd pour les autres. La réponse est différente.
+
+| | Collaborative AI-DLC | au-courant |
+|---|---|---|
+| Ce que c'est | Une plateforme à déployer dans son compte AWS | Une commande et des hooks |
+| Où travaillent les agents | Dans le cloud, lancés par un orchestrateur | Dans la session habituelle de chacun |
+| Méthode | AI-DLC, des exigences à la PR, avec validations humaines | Aucune imposée |
+| Ce qui passe d'un travail à l'autre | Des connaissances d'équipe, fournies au lancement d'une étape | Des décisions, transmises au message ou à l'action qui suit |
+| Portée aujourd'hui | Une équipe | Une seule machine |
+
+**Choisissez AI-DLC** pour faire travailler une équipe et ses agents dans un cadre commun, avec validations, traçabilité et suivi des coûts. **Choisissez au-courant** pour que des sessions indépendantes se tiennent informées pendant qu'elles travaillent, sans changer d'outil.
+
+*D'après la documentation et le code d'AI-DLC en décembre 2026, sans l'avoir déployé.*
+
 ## Documentation
 
 - **Apprendre** : [Premiers pas](docs/fr/tutoriel/premiers-pas.md)
