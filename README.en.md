@@ -2,7 +2,7 @@
 
 [Français](README.md) · **English**
 
-Getting agents' working sessions to tell each other what they are doing, and to hear about it in time.
+Sharing context between agents' working sessions: what one decides, the others learn before they write.
 
 > Prototype. The tuple space is an interface. The only implementation provided is a throwaway local file, to try things on one machine. Messages shown to the agent are in French.
 
@@ -10,16 +10,26 @@ Getting agents' working sessions to tell each other what they are doing, and to 
 
 ## The problem
 
-In a team where everyone works with one or more agents, **sessions ignore each other**.
+An agent reasons only on what is in front of it: its **context**. And each session has its own, closed to the others.
 
-- A developer has several sessions open, on the same topic or not. None of them knows the others exist.
-- Branches and worktrees keep people from overwriting each other, but they also hide what is happening next door.
-- A decision made in one session (a format, a name, an interface) stays in its conversation. The others carry on with the old assumption.
+In a team where everyone works with one or more agents, this means:
+
+- A decision made in one session (a format, a name, an interface) stays in its conversation.
+- The other sessions carry on with outdated information, with no way of suspecting it. This is also true between two sessions of the same person.
+- Branches and worktrees keep people from overwriting each other, but they hide what is happening next door.
 - You find out at the PR, once the code is written.
 
-Asking agents to "remember to tell the others" is not enough: one omission is all it takes.
+Asking agents to "remember to tell the others" is not enough: one omission is all it takes. Sharing everything does not work either: a context full of noise is of no use.
 
 ## Why this could be a solution
+
+So the aim is to get **the right information, into the right context, at the right time**:
+
+| Question | Answer |
+|---|---|
+| What **leaves** a session's context? | Its intention, its decisions, the files it changes |
+| What **enters** the others'? | Only what concerns the zones of the code they said they are working in |
+| **When?** | At their next action. A decision holds back their next edit until it has been read |
 
 The idea comes from Linda, a coordination language from the 1980s. Participants do not send messages: they publish *tuples* in a shared space, and everyone finds there what concerns them. Nobody needs to know whom to warn, or to be present at the same time.
 

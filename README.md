@@ -2,7 +2,7 @@
 
 **Français** · [English](README.en.md)
 
-Faire en sorte que les sessions de travail des agents se disent ce qu'elles font, et l'apprennent à temps.
+Partager le contexte entre les sessions de travail des agents : ce que l'une décide, les autres l'apprennent avant d'écrire.
 
 > Prototype. L'espace de tuples est une interface. La seule implémentation fournie est un fichier local jetable, pour essayer sur une machine.
 
@@ -10,16 +10,26 @@ Faire en sorte que les sessions de travail des agents se disent ce qu'elles font
 
 ## Le problème
 
-Dans une équipe où chacun travaille avec un ou plusieurs agents, **les sessions s'ignorent**.
+Un agent ne raisonne que sur ce qu'il a sous les yeux : son **contexte**. Et chaque session a le sien, fermé aux autres.
 
-- Un développeur a plusieurs sessions ouvertes, sur un même sujet ou non. Aucune ne sait que les autres existent.
-- Les branches et les worktrees évitent que l'on s'écrase, mais ils cachent aussi ce qui se fait à côté.
-- Une décision prise dans une session (un format, un nom, une interface) reste dans sa conversation. Les autres continuent sur l'ancienne hypothèse.
+Dans une équipe où chacun travaille avec un ou plusieurs agents, cela donne :
+
+- Une décision prise dans une session (un format, un nom, une interface) reste dans sa conversation.
+- Les autres sessions continuent sur une information périmée, sans aucun moyen de s'en douter. C'est vrai aussi entre deux sessions d'une même personne.
+- Les branches et les worktrees évitent que l'on s'écrase, mais ils cachent ce qui se fait à côté.
 - On le découvre à la PR, une fois le code écrit.
 
-Demander aux agents de « penser à prévenir les autres » ne suffit pas : il suffit d'un oubli.
+Demander aux agents de « penser à prévenir les autres » ne suffit pas : il suffit d'un oubli. Et tout partager ne marche pas non plus : un contexte rempli de bruit ne sert plus à rien.
 
 ## Pourquoi ce serait une solution
+
+Il faut donc faire passer **la bonne information, dans le bon contexte, au bon moment** :
+
+| Question | Réponse |
+|---|---|
+| Qu'est-ce qui **sort** du contexte d'une session ? | Son intention, ses décisions, les fichiers qu'elle modifie |
+| Qu'est-ce qui **entre** dans celui des autres ? | Seulement ce qui touche les zones du code où elles ont dit travailler |
+| **Quand ?** | À leur action suivante. Une décision retient leur prochaine édition jusqu'à ce qu'elle soit lue |
 
 L'idée vient de Linda, un langage de coordination des années 1980. Les participants ne s'envoient pas de messages : ils publient des *tuples* dans un espace commun, et chacun y trouve ce qui le concerne. Personne n'a besoin de savoir qui prévenir, ni d'être là au même moment.
 
