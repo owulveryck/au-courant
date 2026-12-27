@@ -4,22 +4,25 @@
 
 ## Tuples
 
-Tous ont la même forme : `(genre, session, branche, zone, texte, heure)`.
+Ce que disent et font les sessions a toujours la même forme : `(genre, session, branche, sujet, texte, heure)`.
 
 | Genre | Écrit par | Texte | Disparaît |
 |---|---|---|---|
 | `intention` | L'outil `declare_intent` | Ce que la session va faire | À la fin de la session |
-| `décision` | L'outil `declare_decision` | Le choix annoncé | Jamais |
+| `décision` | L'outil `declare_decision` | La décision ou le fait annoncé | Jamais |
+| `abonnement` | Le code, quand la session parle d'un sujet ou le déclare | Vide | À la fin de la session |
 | `modif` | Le hook, après une édition | Le chemin du fichier | Jamais |
+
+Un sujet ouvert avec `linda subject open` est un tuple `("sujet", nom, description)`. Hors de Git, la branche est vide.
 
 ## Outils
 
 | Outil | Champs |
 |---|---|
-| `declare_intent` | `zone`, `pourquoi` |
-| `declare_decision` | `zone`, `decision` |
+| `declare_intent` | `sujet`, `pourquoi` |
+| `declare_decision` | `sujet`, `decision` |
 
-`zone` doit être une zone de `.linda.json`. Le texte fait de 1 à 300 caractères ; les retours à la ligne sont remplacés par des espaces. Tout autre champ est refusé.
+`sujet` doit être dans la liste du moment. Le texte fait de 1 à 300 caractères ; les retours à la ligne sont remplacés par des espaces. Tout autre champ est refusé.
 
 L'outil valide seulement. C'est le hook `PostToolUse` qui publie.
 
@@ -30,18 +33,19 @@ L'outil valide seulement. C'est le hook `PostToolUse` qui publie.
 | Événement | Effet |
 |---|---|
 | `SessionStart` | Rappelle les règles, montre les intentions et décisions des autres |
-| `UserPromptSubmit` | Montre les nouveautés |
-| `PreToolUse` | Retient l'édition si la zone n'a pas été déclarée, ou si une décision non lue vient d'arriver ; sinon, montre les nouveautés |
+| `UserPromptSubmit` | Fait reconnaître les sujets du message, y abonne la session, montre les nouveautés |
+| `PreToolUse` | Retient l'édition si le fichier dépend d'un sujet non déclaré, ou si une décision non lue vient d'arriver ; sinon, montre les nouveautés |
 | `PostToolUse` | Publie une `modif` ou une déclaration, puis montre les nouveautés |
-| `SessionEnd` | Retire les intentions de la session |
+| `Stop` | Fait juger l'échange ; s'il mérite une annonce que l'agent n'a pas faite, le lui demande une fois |
+| `SessionEnd` | Retire les intentions et les abonnements de la session |
 
-Les **nouveautés** sont les tuples des autres sessions, dans les zones que la session a déclarées, qu'elle n'a pas encore vus. Une première intention dans une zone montre aussi tout ce qui y a déjà été dit.
+Les **nouveautés** sont les tuples des autres sessions, sur les sujets auxquels la session est abonnée, qu'elle n'a pas encore vus. S'abonner à un sujet montre aussi tout ce qui en a déjà été dit.
 
 | Code de sortie | Sens |
 |---|---|
 | 0 | L'action continue |
 | 1 | `linda` a un problème et le signale ; l'action continue |
-| 2 | Édition retenue ; la raison est donnée à l'agent |
+| 2 | Édition retenue, ou annonce demandée ; la raison est donnée à l'agent |
 
 ## Commandes
 
@@ -49,13 +53,23 @@ Les **nouveautés** sont les tuples des autres sessions, dans les zones que la s
 |---|---|
 | `linda hook` | Traite un événement |
 | `linda mcp` | Sert les outils |
-| `linda ls` | Affiche tous les tuples |
+| `linda subject` | Affiche les sujets suivis |
+| `linda subject open NOM DESCRIPTION` | Ouvre un sujet |
+| `linda subject close NOM` | Ferme un sujet ouvert ainsi ; ce qui en a été dit reste |
+| `linda eval DOSSIER` | Mesure le classifieur sur `subjects.json` et `exchanges.jsonl` |
+| `linda ls` | Affiche ce que les sessions ont dit et fait |
 | `linda ls décision '?' '?' auth '?' '?'` | Affiche les tuples qui correspondent |
 
 Un motif a autant de champs que le tuple. `'?'` accepte toute valeur ; gardez les guillemets, le shell interprète le `?`.
 
 ## Configuration
 
-`.linda.json`, à la racine du dépôt : `zones` est une liste de `{"name", "paths"}`. Un chemin terminé par `/` couvre un dossier entier. Sinon, c'est un motif où `*` ne traverse pas les `/`. La première zone qui couvre un fichier l'emporte. Sans zone, `linda` ne fait rien.
+`.linda.json`, à la racine du dépôt : `subjects` est une liste de `{"name", "description", "paths"}`, où `paths` est facultatif. Un chemin terminé par `/` couvre un dossier entier. Sinon, c'est un motif où `*` ne traverse pas les `/`. Le premier sujet qui couvre un fichier l'emporte. Sans aucun sujet, `linda` ne fait rien.
 
-`LINDA_SPACE` : chemin du fichier de l'espace local. Par défaut, `.git/linda/space.jsonl`, commun à tous les worktrees du clone.
+| Variable | Rôle |
+|---|---|
+| `LINDA_CLASSIFIER` | `claude`, ou une commande. Absente : seuls les fichiers permettent de reconnaître un sujet |
+| `LINDA_SUBJECTS` | Une commande qui fournit d'autres sujets |
+| `LINDA_SPACE` | Fichier de l'espace local. Par défaut `.git/linda/space.jsonl`, commun aux worktrees du clone, ou `.linda/space.jsonl` hors de Git |
+
+Le format des commandes est dans [Brancher un adaptateur](../guides/brancher-un-adaptateur.md).

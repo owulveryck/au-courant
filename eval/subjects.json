@@ -1,0 +1,36 @@
+{
+  "subjects": [
+    {
+      "name": "lancement",
+      "description": "date, périmètre et conditions de la mise sur le marché du produit"
+    },
+    {
+      "name": "offre-client",
+      "description": "proposition commerciale en cours pour le client Delmas"
+    },
+    {
+      "name": "tarifs",
+      "description": "grille de prix publique du produit, remises standard"
+    },
+    {
+      "name": "budget",
+      "description": "dépenses internes de l'équipe et arbitrages"
+    },
+    {
+      "name": "recrutement",
+      "description": "ouverture de postes, candidats, embauches"
+    },
+    {
+      "name": "formation",
+      "description": "accueil et montée en compétence des nouveaux arrivants"
+    },
+    {
+      "name": "salon",
+      "description": "participation au salon professionnel de juin : stand, démonstrations, logistique"
+    },
+    {
+      "name": "communication",
+      "description": "site web, communiqués de presse, réseaux sociaux"
+    }
+  ]
+}

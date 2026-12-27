@@ -1,23 +1,33 @@
-# Installer dans un dépôt
+# Installer dans un dépôt ou un dossier
 
 **Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.md)
 
-La commande `linda` doit être dans le `PATH`. L'espace fourni est un fichier local : il relie les sessions d'**une seule machine**. Pour une équipe, il faut [écrire un backend](ecrire-un-backend.md).
+La commande `linda` doit être dans le `PATH`. L'espace fourni relie les sessions d'**une seule machine**. Pour une équipe, il faut [brancher un autre espace](brancher-un-adaptateur.md).
 
-## 1. Choisir les zones
+Un dépôt Git convient, mais n'est pas nécessaire : tout dossier avec un fichier `.linda.json` suffit, y compris pour ses sous-dossiers.
+
+## 1. Choisir les sujets
 
 Dans `.linda.json`, à la racine :
 
 ```json
 {
-  "zones": [
-    {"name": "auth", "paths": ["auth/"]},
-    {"name": "schema", "paths": ["db/*.sql"]}
+  "subjects": [
+    {"name": "lancement", "description": "date et périmètre de la mise sur le marché"},
+    {"name": "auth", "description": "connexion et jetons", "paths": ["auth/"]}
   ]
 }
 ```
 
-Prenez les parties du code où une décision en touche souvent une autre. Hors des zones, rien n'est suivi ni retenu.
+- La **description** sert au classifieur : une phrase qui distingue ce sujet des autres.
+- Les **chemins** (`paths`) sont facultatifs. Un sujet qui en a est aussi reconnu par les fichiers édités, et demande une déclaration avant la première édition.
+
+Pour ouvrir ou fermer un sujet en cours de route, sans toucher au fichier :
+
+```sh
+linda subject open salon "participation au salon de juin"
+linda subject close salon
+```
 
 ## 2. Déclarer l'outil
 
@@ -35,34 +45,41 @@ Dans `.claude/settings.json` :
 
 ```json
 {
-  "permissions": {"allow": ["mcp__linda"]},
+  "env": {"LINDA_CLASSIFIER": "claude"},
+  "permissions": {"allow": ["mcp__linda__declare_intent"]},
   "hooks": {
-    "SessionStart":     [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "SessionStart":     [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
     "PreToolUse":       [{"matcher": "Edit|Write|NotebookEdit",
-                          "hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
-    "PostToolUse":      [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
-    "SessionEnd":       [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}]
+                          "hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
+    "PostToolUse":      [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
+    "Stop":             [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}],
+    "SessionEnd":       [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 15}]}]
   }
 }
 ```
 
-La ligne `permissions` compte : sans elle, l'agent doit demander l'autorisation de se déclarer, et une session sans interaction s'arrête là.
+- **Uniquement du code ?** Retirez `LINDA_CLASSIFIER`. Seuls les sujets avec des chemins seront reconnus, sans appel à un modèle.
+- **Relire avant de publier.** Avec ces réglages, Claude Code vous montre chaque annonce de décision et attend votre accord. Pour vous en passer, autorisez `mcp__linda` en entier. C'est nécessaire pour une session sans interaction.
 
 ## 4. Vérifier
 
-Ouvrez Claude Code dans le dépôt, acceptez de faire confiance au dossier et d'utiliser le serveur `linda`, puis demandez une modification dans une zone. Dans un terminal :
+Ouvrez Claude Code dans le dossier, acceptez de lui faire confiance et d'utiliser le serveur `linda`, puis parlez d'un sujet. Dans un terminal :
 
 ```sh
 linda ls
 ```
 
-Une `intention`, puis une `modif`, doivent apparaître.
+Un `abonnement` doit apparaître.
+
+## Ce qui part vers le classifieur
+
+À chaque message, le texte que vous écrivez, puis la réponse de l'agent, sont envoyés au classifieur (4 000 caractères au plus pour chacun). Avec `claude`, ils vont au même fournisseur que la session. Avec un programme externe, c'est à vous de savoir où il les envoie. Dans l'espace, seuls entrent le sujet et les phrases déclarées.
 
 ## Plusieurs copies du dépôt
 
-Les worktrees d'un même clone partagent l'espace. Pour relier plusieurs clones de la même machine, donnez-leur le même fichier avec la variable d'environnement `LINDA_SPACE`.
+Les worktrees d'un même clone partagent l'espace. Pour relier plusieurs clones ou dossiers de la même machine, donnez-leur le même fichier avec `LINDA_SPACE`.
 
 ## Repartir de zéro
 
-L'espace est le fichier `.git/linda/space.jsonl`. Le supprimer efface tout ce que les sessions se sont dit. Fermez-les avant.
+L'espace est le fichier `.git/linda/space.jsonl`, ou `.linda/space.jsonl` hors de Git. Le supprimer efface tout ce que les sessions se sont dit. Fermez-les avant.

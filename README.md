@@ -2,11 +2,9 @@
 
 **Français** · [English](README.en.md)
 
-Partager le contexte entre les sessions de travail des agents : ce que l'une décide, les autres l'apprennent avant d'écrire.
+Partager le contexte entre les sessions de travail des agents : ce que l'une décide, les autres l'apprennent à temps. Pour du code, ou pour toute autre conversation de travail.
 
-> Prototype. L'espace de tuples est une interface. La seule implémentation fournie est un fichier local jetable, pour essayer sur une machine.
-
-![Animation. Sans llm-linda : l'agent d'Alice renomme Lookup en Parse, celui de Bob l'ignore et appelle Lookup ; une fois les branches réunies, le code ne compile pas. Avec llm-linda : la décision est publiée dans un espace partagé, un hook la montre à l'agent de Bob avant qu'il écrive, il appelle Parse, et le code compile.](docs/assets/principe.fr.svg)
+> Prototype. L'espace fourni est un fichier local jetable : il relie les sessions d'une seule machine.
 
 ## Le problème
 
@@ -16,65 +14,75 @@ Dans une équipe où chacun travaille avec un ou plusieurs agents, cela donne :
 
 - Une décision prise dans une session (un format, un nom, une interface) reste dans sa conversation.
 - Les autres sessions continuent sur une information périmée, sans aucun moyen de s'en douter. C'est vrai aussi entre deux sessions d'une même personne.
-- Les branches et les worktrees évitent que l'on s'écrase, mais ils cachent ce qui se fait à côté.
-- On le découvre à la PR, une fois le code écrit.
+- On s'en aperçoit trop tard : à la PR, ou en réunion, une fois le travail fait.
 
 Demander aux agents de « penser à prévenir les autres » ne suffit pas : il suffit d'un oubli. Et tout partager ne marche pas non plus : un contexte rempli de bruit ne sert plus à rien.
 
+Un exemple avec du code, sans puis avec le projet :
+
+![Animation. Sans llm-linda : l'agent d'Alice renomme Lookup en Parse, celui de Bob l'ignore et appelle Lookup ; une fois les branches réunies, le code ne compile pas. Avec llm-linda : la décision est publiée dans un espace partagé, un hook la montre à l'agent de Bob avant qu'il écrive, il appelle Parse, et le code compile.](docs/assets/principe.fr.svg)
+
 ## Pourquoi ce serait une solution
 
-Il faut donc faire passer **la bonne information, dans le bon contexte, au bon moment** :
+Il faut faire passer **la bonne information, dans le bon contexte, au bon moment** :
 
 | Question | Réponse |
 |---|---|
-| Qu'est-ce qui **sort** du contexte d'une session ? | Son intention, ses décisions, les fichiers qu'elle modifie |
-| Qu'est-ce qui **entre** dans celui des autres ? | Seulement ce qui touche les zones du code où elles ont dit travailler |
-| **Quand ?** | À leur action suivante. Une décision retient leur prochaine édition jusqu'à ce qu'elle soit lue |
+| Qu'est-ce qui **sort** du contexte d'une session ? | Les sujets qu'elle traite, ses intentions, ses décisions, les fichiers suivis qu'elle modifie |
+| Qu'est-ce qui **entre** dans celui des autres ? | Seulement ce qui touche les sujets dont elles parlent |
+| **Quand ?** | Au message suivant ou à l'action suivante de l'agent |
 
 L'idée vient de Linda, un langage de coordination des années 1980. Les participants ne s'envoient pas de messages : ils publient des *tuples* dans un espace commun, et chacun y trouve ce qui le concerne. Personne n'a besoin de savoir qui prévenir, ni d'être là au même moment.
 
-Il restait à faire écrire ces tuples par un LLM de façon fiable. La réponse tient en une phrase :
+## Comment ça marche
 
-> **Le LLM n'écrit jamais de tuple. Il remplit un formulaire, et le code fait le reste.**
+![Animation. Alice parle du lancement avec son agent ; le classifieur reconnaît le sujet et un hook l'inscrit dans l'espace de tuples. Bob parle du même sujet : son agent apprend qu'Alice travaille dessus. Alice décide de sortir en mars ; le classifieur signale une annonce, l'agent d'Alice l'écrit et le hook la publie. Au message suivant de Bob, le hook transmet la décision à son agent, qui recale le planning.](docs/assets/conversation.fr.svg)
 
-| Question | Qui répond | Déterministe ? |
+Le travail est partagé entre ce qui doit être **sûr** et ce qui demande de **comprendre** :
+
+| Étape | Qui | Déterministe ? |
 |---|---|---|
-| **Quand** déclarer ? | Un hook refuse la première édition d'une zone tant que la session n'a pas déclaré son intention | Oui |
-| **Sous quelle forme ?** | Un outil n'accepte qu'une zone connue et un texte court | Oui |
-| **Qui parle, d'où, à quelle heure ?** | Le hook, d'après Claude Code | Oui |
-| **Quels fichiers ont changé ?** | Le hook, sans passer par le LLM | Oui |
-| **Quand prévenir les autres ?** | Un hook, à leur action suivante | Oui |
-| **Pourquoi, et qu'en conclure ?** | Le LLM | **Non** : c'est la sémantique |
+| Déclencher chaque étape au bon moment | Un **hook** | Oui |
+| Reconnaître le sujet, repérer une décision | Le **classifieur** : un petit modèle rapide, qui choisit dans une liste fermée | Non, mais mesurable |
+| Écrire l'annonce en une phrase | L'**agent**, à travers un formulaire | Non |
+| Vérifier la forme, ajouter la session et l'heure, publier | Le **cœur** | Oui |
+| Trouver qui prévenir : même sujet, à l'identique | L'**espace** et le cœur | Oui |
+| En tirer les conséquences | L'**agent** d'en face | Non : c'est la sémantique |
 
-```mermaid
-flowchart LR
-  A["Session A"] -->|"remplit le formulaire"| F["Outil<br/>valide la forme"]
-  F --> H["Hook<br/>publie"]
-  A -->|"édite un fichier"| H
-  H --> S["Espace de tuples<br/>(interface)"]
-  S --> K["Hook<br/>à la prochaine action"]
-  K -->|"montre les nouveautés"| B["Session B<br/>juge et s'adapte"]
-```
+> **Le LLM n'écrit jamais de tuple.** Il choisit dans une liste ou remplit un formulaire, et le code fait le reste.
 
-Personne n'attend personne : une édition retenue l'est seulement le temps de s'expliquer, ou de lire une décision.
+Pour du code, le classifieur n'est pas nécessaire : un sujet peut avoir des chemins, et le fichier édité suffit à le reconnaître. Un hook retient alors la première édition jusqu'à ce que l'agent ait dit ce qu'il va faire.
 
 Le détail est dans [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md).
 
+## Architecture
+
+![Architecture hexagonale. Au centre, le cœur contient les règles. À gauche, ce qui l'appelle : hooks Claude Code, formulaire MCP, commande linda. À droite, quatre ports et leurs adaptateurs : l'espace, le classifieur, la source de sujets et la mémoire de session.](docs/assets/architecture.fr.svg)
+
+- **Le cœur** (`core/`) contient les règles : s'abonner, publier, prévenir, retenir. Il ne connaît ni Claude Code, ni Git, ni les fichiers.
+- **Les hooks** sont l'entrée. Claude Code les lance à chaque étape d'une session ; ils traduisent l'événement pour le cœur.
+- **L'espace** garde les tuples. C'est une interface ; un fichier local est fourni pour essayer.
+- **Le classifieur** juge un échange : de quels sujets parle-t-il, et faut-il l'annoncer ? Un petit modèle Claude est fourni, et n'importe quel programme peut le remplacer.
+- **La source de sujets** donne la liste. Elle peut changer à tout moment : un fichier, des sujets ouverts dans l'espace, ou un programme qui lit vos tickets.
+
+Pour brancher les vôtres : [Brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md).
+
 ## Est-ce que ça marche ?
 
-Premier essai avec deux vraies sessions Claude Code simultanées : A remplace la fonction `Lookup` par `Parse`, B écrit un code qui a besoin de l'une ou de l'autre.
+**Deux conversations, sans code.** Bob prépare un planning pour le 12 janvier. Dans une autre session, Alice repousse la sortie au 16 mars. Bob demande ensuite le détail de la dernière semaine.
 
-| | B est au courant | Fusion des deux branches |
-|---|---|---|
-| Sans llm-linda (1 essai) | Non | Ne compile pas |
-| Avec, essai 1 | Oui, et signale la ligne à changer au merge | Ne compile pas avant ce changement |
-| Avec, essai 2 | Oui, et change la conception de son code | Compile |
+| | L'agent de Bob planifie |
+|---|---|
+| Sans llm-linda (1 essai) | Une sortie le 12 janvier |
+| Avec (3 essais sur 3) | Une sortie le 16 mars, en expliquant pourquoi |
 
-C'est encourageant, pas concluant : trois essais, sur un cas construit pour l'occasion. Voir [Le premier essai](docs/fr/explication/premier-essai.md).
+**Le classifieur**, sur 56 échanges inventés : 48 sujets retrouvés sur 51, un sujet en trop, 24 alertes toutes justifiées, une annonce manquée. Un appel prend environ 2 secondes.
+
+C'est encourageant, pas concluant : peu d'essais, sur des cas construits pour l'occasion. Voir [Les premiers essais](docs/fr/explication/premier-essai.md).
 
 ## Documentation
 
 - **Apprendre** : [Premiers pas](docs/fr/tutoriel/premiers-pas.md)
-- **Faire** : [Installer dans un dépôt](docs/fr/guides/installer-dans-un-depot.md) · [Écrire un backend](docs/fr/guides/ecrire-un-backend.md)
+- **Faire** : [Installer dans un dépôt](docs/fr/guides/installer-dans-un-depot.md) · [Brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md)
 - **Consulter** : [Tuples, outils, hooks et configuration](docs/fr/reference/reference.md)
-- **Comprendre** : [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md) · [Le premier essai](docs/fr/explication/premier-essai.md)
+- **Comprendre** : [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md) · [Les premiers essais](docs/fr/explication/premier-essai.md)

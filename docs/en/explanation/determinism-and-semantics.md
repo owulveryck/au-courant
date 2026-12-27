@@ -10,39 +10,47 @@ With a `publish(...)` command and an instruction in the prompt, three things var
 
 ## What is taken away from the LLM
 
-**The form.** The agent fills in a form with two fields. The zone comes from a closed list, and an invalid declaration is rejected with the reason. Session, branch and time are added by code: the agent can neither forget them nor get its identity wrong.
+**The form.** The agent fills in a form with two fields. The subject comes from a closed list, and an invalid declaration is rejected with the reason. Session, branch and time are added by code: the agent can neither forget them nor get its identity wrong.
 
-**The moment.** The hook holds back the first edit in a zone until the declaration. The agent cannot forget it: without it, there is no moving on.
+**The moment.** Hooks fire at each message, each edit and the end of each answer. The agent does not have to think about it.
 
-**The facts.** Changed files are recorded by the hook after each edit. The LLM is not consulted.
+**The facts.** Changed files are recorded by the hook, without consulting the LLM.
 
-**The reading.** What is new is added to the context at the next action. The agent does not have to remember to look.
+**The reading.** What is new is added to the context. The agent does not have to remember to look.
 
-## What is left to it
+## Two models, two roles
 
-- **Writing the "why".** Code checks that it exists, not that it is right.
-- **Recognising a decision** that concerns others. No program can tell an internal detail from an interface change. This is the weakest link: a decision that is not announced stays invisible.
-- **Drawing conclusions.** Adapt, carry on, or ask the user.
+Recognising what a conversation is about takes understanding, but not long thinking. That is the role of the **classifier**, a small, fast model: a reaction, not a line of reasoning. It answers two closed questions:
 
-The `modif` tuples act as a safety net: even if the agent forgets to announce a decision, the others see which files moved.
+- *Which subjects of this list are being discussed?*
+- *Has something just been settled that may change the work of others?*
+
+The **agent** knows the conversation. It writes the sentence, or judges that there is nothing to announce. The classifier draws its attention, it does not speak for it.
+
+The classifier can be wrong, and that is a real difference from a file path. In return, its job is simple enough to be **measured**, with `linda eval`.
+
+The two errors do not cost the same. Subscribing wrongly adds a little noise for one session. Announcing wrongly adds some for all of them. That is why subscribing is automatic, while announcing goes through the agent and, if you wish, through you.
+
+## The list is closed, but it moves
+
+At each call, the model chooses from a list, or answers "none". It never creates a subject: otherwise "launch", "release" and "going live" would end up meaning the same thing without ever meeting. People open subjects, or the source they have plugged in does.
 
 ## Find by form, understand by meaning
 
-`("décision", "a1…", "jwt", "auth", "Lookup is replaced by Parse", "…")`: the kind and the zone are compared exactly, so that the tuple is certain to reach those who declared `auth`. The sentence is carried without being interpreted.
+`("décision", "a1…", "", "launch", "The release moves to 16 March", "…")`: the subject is compared exactly, so that the tuple is certain to reach those who follow it. The sentence is carried without being interpreted.
 
-Semantic matching could find links between two different zones. But you could no longer say why a session was warned, or why it was not.
-
-## My intention is my subscription
-
-Declaring `auth` means "I am working on it", and therefore also "tell me what happens there". The agent has no subscriptions to manage, and receives nothing about zones that do not concern it.
+So the judgement takes place only once, on the way in. After that, you can always say why a session was warned: it was talking about that subject.
 
 ## Holding back is not locking
 
-An edit is held back in two cases: the agent has not said what it is doing, or it has not read a recent decision. In both cases, it gets going again **by itself**, at the next action. No session waits for another. With one branch per session, a lock would be useless: nobody overwrites anybody.
+An edit is held back in two cases: the file depends on a subject for which the agent has not said what it is doing, or it has not read a recent decision. In both cases, it gets going again **by itself**, at the next action. No session waits for another. With one branch per session, a lock would be useless: nobody overwrites anybody.
 
 ## Limits
 
 - **You cannot interrupt an LLM.** A session hears the news at its next action. If it is idle, it hears it at the next message.
+- **A subject that is not in the list goes unnoticed**, even for an important decision.
+- **A message too short to be understood alone**, like "yes, do it", subscribes to nothing.
+- **Each message waits for the classifier**, about 2 seconds, and so does the end of the answer.
 - **Two sessions can decide** opposite things at the same time. Each will see it afterwards, neither will have avoided it.
 - **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported.
 - **After a crash, the intention stays** in the space, since `SessionEnd` did not happen.

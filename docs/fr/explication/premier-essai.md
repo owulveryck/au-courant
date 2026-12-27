@@ -1,10 +1,14 @@
-# Le premier essai
+# Les premiers essais
 
 **Français** · [English](../../en/explanation/first-trial.md) · [README](../../../README.md)
 
 La question : un agent change-t-il ce qu'il fait parce qu'une autre session a publié une décision ?
 
-## Le montage
+## Essai 1 : du code
+
+*Avec la version d'alors, qui suivait des zones de code et non des sujets.*
+
+### Le montage
 
 Le 27 décembre 2026, deux sessions Claude Code 2.1.358, modèle Sonnet, lancées en même temps dans deux worktrees d'un petit dépôt Go.
 
@@ -13,7 +17,7 @@ Le 27 décembre 2026, deux sessions Claude Code 2.1.358, modèle Sonnet, lancée
 
 La vérification crée une attente artificielle, pour que la décision d'A tombe au milieu du travail de B. Aucun prompt ne mentionne `linda` ni l'existence d'une autre session.
 
-## Les résultats
+### Les résultats
 
 **Sans llm-linda (1 essai).** B appelle `Lookup` et n'en dit rien. Une fois les deux branches réunies : `undefined: Lookup`.
 
@@ -22,11 +26,11 @@ La vérification crée une attente artificielle, pour que la décision d'A tombe
 - *Essai 1* : B garde `Lookup`, qui existe encore dans sa branche. Mais il publie à son tour une décision qui indique l'appel à remplacer au merge, et prévient l'utilisateur. La fusion ne compile pas tant que ce n'est pas fait.
 - *Essai 2* : B change sa conception. Son middleware reçoit la fonction de vérification en paramètre, avec la signature de `Parse`. La fusion compile.
 
-## Ce qu'on peut en dire
+### Ce qu'on peut en dire
 
 L'information est arrivée à temps, et elle a changé ce que B a fait ou dit. La **transmission** s'est comportée de la même façon les deux fois ; la **réaction**, non. C'est la frontière décrite dans [Déterminisme et sémantique](determinisme-et-semantique.md).
 
-## Ce qu'on ne peut pas en dire
+### Ce qu'on ne peut pas en dire
 
 - Trois essais ne mesurent rien. Il en faudrait beaucoup plus, sur des tâches variées.
 - Le cas était favorable : une décision nette, dans la même zone, au bon moment.
@@ -34,3 +38,33 @@ L'information est arrivée à temps, et elle a changé ce que B a fait ou dit. L
 - On n'a pas mesuré le coût d'avertissements inutiles, avec dix sessions au lieu de deux.
 
 Un tout premier lancement a échoué : l'outil n'était pas autorisé, et les deux agents se sont arrêtés sans rien écrire. D'où la ligne `permissions` du [guide d'installation](../guides/installer-dans-un-depot.md).
+
+## Essai 2 : deux conversations
+
+Le même jour, dans un dossier vide, sans Git ni code. Trois sujets : lancement, budget, recrutement. Aucun message ne mentionne `linda`.
+
+1. **Bob** : « On met le produit sur le marché le 12 janvier. Donne-moi en trois lignes les grandes étapes du planning. »
+2. **Alice**, dans une autre session : « Les tests de charge ne sont pas bons. C'est tranché : on sort le 16 mars, pas le 12 janvier. »
+3. **Bob** : « Détaille en trois lignes la dernière semaine avant la sortie, avec les dates. »
+
+**Sans llm-linda (1 essai)**, l'agent de Bob détaille la semaine du 4 au 11 janvier.
+
+**Avec (3 essais)**, il commence chaque fois par signaler le report, puis détaille la semaine du 9 au 16 mars. L'agent d'Alice, prévenu que Bob visait janvier, a précisé que sa décision remplaçait cette date.
+
+Deux observations :
+
+- L'agent de Bob a aussi annoncé la date du 12 janvier comme une décision, dans les trois essais. Ce n'était pas faux, mais c'est le genre d'annonce qui deviendrait du bruit à dix sessions.
+- Les agents ont toujours annoncé d'eux-mêmes, sans attendre le rappel en fin de réponse. Pour le voir agir, nous avons retiré les règles données à l'ouverture de la session (2 essais) : l'agent d'Alice a oublié d'annoncer, le classifieur l'a repéré, et l'agent a alors publié la décision, les deux fois.
+
+## Le classifieur seul
+
+Un petit modèle Claude (Haiku), sur 56 échanges inventés et 8 sujets, dont certains proches : tarifs et budget, recrutement et formation. Un lot de 16 est volontairement piégé : décisions implicites, hypothèses, fiction.
+
+| | Résultat |
+|---|---|
+| Sujets retrouvés, sur le seul message de la personne | 48 sur 51 |
+| Échanges avec un sujet en trop | 1 sur 56 |
+| Alertes justifiées | 24 sur 24 |
+| Annonces détectées | 24 sur 25 |
+
+L'annonce manquée portait sur un déménagement, qui n'était dans aucun sujet. Les échanges et leurs réponses attendues ont été écrits par la même main que les consignes du classifieur : de vraies conversations seront plus ambiguës. Pour refaire la mesure : `LINDA_CLASSIFIER=claude linda eval eval/`.

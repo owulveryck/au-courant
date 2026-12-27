@@ -14,12 +14,12 @@ go install .
 
 Si `linda` n'est pas trouvé, ajoutez `$(go env GOPATH)/bin` à votre `PATH`.
 
-## 2. Créer un dépôt avec une zone suivie
+## 2. Créer un dépôt avec un sujet suivi
 
 ```sh
 cd "$(mktemp -d)"
 git init -q .
-echo '{"zones": [{"name": "auth", "paths": ["auth/"]}]}' > .linda.json
+echo '{"subjects": [{"name": "auth", "paths": ["auth/"]}]}' > .linda.json
 ```
 
 ## 3. Jouer le rôle de Claude Code
@@ -43,22 +43,22 @@ event alice PreToolUse Edit "$FILE" || echo "édition retenue"
 Le hook refuse et explique à l'agent quoi faire. Alice déclare donc son intention, puis recommence :
 
 ```sh
-event alice PostToolUse mcp__linda__declare_intent '{"zone": "auth", "pourquoi": "passer les jetons en JWT"}'
+event alice PostToolUse mcp__linda__declare_intent '{"sujet": "auth", "pourquoi": "passer les jetons en JWT"}'
 event alice PreToolUse Edit "$FILE" && echo "édition acceptée"
 ```
 
 ## 5. Une deuxième session arrive
 
 ```sh
-event bob PostToolUse mcp__linda__declare_intent '{"zone": "auth", "pourquoi": "écrire la page de connexion"}'
+event bob PostToolUse mcp__linda__declare_intent '{"sujet": "auth", "pourquoi": "écrire la page de connexion"}'
 ```
 
-En réponse, Bob apprend aussitôt ce que fait Alice. Il n'a rien demandé : déclarer une zone, c'est s'y abonner.
+En réponse, Bob apprend aussitôt ce que fait Alice. Il n'a rien demandé : déclarer un sujet, c'est s'y abonner.
 
 ## 6. Prendre une décision
 
 ```sh
-event alice PostToolUse mcp__linda__declare_decision '{"zone": "auth", "decision": "Lookup est remplacé par Parse"}'
+event alice PostToolUse mcp__linda__declare_decision '{"sujet": "auth", "decision": "Lookup est remplacé par Parse"}'
 event bob PreToolUse Edit "$FILE" || echo "Bob doit d'abord lire la décision"
 event bob PreToolUse Edit "$FILE" && echo "Bob continue"
 ```

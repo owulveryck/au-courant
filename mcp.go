@@ -2,22 +2,54 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/owulveryck/llm-linda/core"
 )
+
+const server = "linda"
 
 // serveMCP offers the forms as MCP tools over stdio. It validates and writes
 // nothing: publishing is left to the PostToolUse hook, which knows for certain
-// which session is speaking.
-func serveMCP(zones []Zone, in io.Reader, out io.Writer) error {
+// which session is speaking. Every so often, it looks for a change in the list
+// of subjects and tells the client.
+func serveMCP(ctx context.Context, src core.Source, every time.Duration, in io.Reader, out io.Writer) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var mu sync.Mutex
 	enc := json.NewEncoder(out)
+	send := func(v any) error {
+		mu.Lock()
+		defer mu.Unlock()
+		return enc.Encode(v)
+	}
+	go func() {
+		last, _ := src.Subjects(ctx)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(every):
+			}
+			now, err := src.Subjects(ctx)
+			if err == nil && !slices.Equal(core.Names(now), core.Names(last)) {
+				last = now
+				send(map[string]any{"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+			}
+		}
+	}()
 	r := bufio.NewReader(in)
 	for {
 		line, err := r.ReadBytes('\n')
 		if len(line) > 1 {
-			if resp := answer(zones, line); resp != nil {
-				if err := enc.Encode(resp); err != nil {
+			if resp := answer(ctx, src, line); resp != nil {
+				if err := send(resp); err != nil {
 					return err
 				}
 			}
@@ -31,7 +63,7 @@ func serveMCP(zones []Zone, in io.Reader, out io.Writer) error {
 	}
 }
 
-func answer(zones []Zone, line []byte) map[string]any {
+func answer(ctx context.Context, src core.Source, line []byte) map[string]any {
 	var req struct {
 		ID     json.RawMessage `json:"id"`
 		Method string          `json:"method"`
@@ -57,28 +89,36 @@ func answer(zones []Zone, line []byte) map[string]any {
 	case "initialize":
 		return ok(map[string]any{
 			"protocolVersion": req.Params.ProtocolVersion,
-			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": true}},
 			"serverInfo":      map[string]any{"name": server, "version": "0"},
 		})
 	case "ping":
 		return ok(map[string]any{})
 	case "tools/list":
+		subjects, err := src.Subjects(ctx)
+		if err != nil {
+			return fail(req.ID, -32603, err.Error())
+		}
 		tools := []any{}
-		if len(zones) > 0 {
-			for _, name := range []string{toolIntent, toolDecision} {
+		if len(subjects) > 0 {
+			for _, name := range []string{core.ToolIntent, core.ToolDecision} {
 				tools = append(tools, map[string]any{
-					"name": name, "description": forms[name].about, "inputSchema": forms[name].schema(zones),
+					"name": name, "description": core.Forms[name].About, "inputSchema": core.Forms[name].Schema(subjects),
 				})
 			}
 		}
 		return ok(map[string]any{"tools": tools})
 	case "tools/call":
-		f, known := forms[req.Params.Name]
+		f, known := core.Forms[req.Params.Name]
 		if !known {
 			return fail(req.ID, -32602, "outil inconnu "+req.Params.Name)
 		}
+		subjects, err := src.Subjects(ctx)
+		if err != nil {
+			return fail(req.ID, -32603, err.Error())
+		}
 		text, bad := "Déclaration valide.", false
-		if _, _, err := f.parse(req.Params.Arguments, zones); err != nil {
+		if _, _, err := f.Parse(req.Params.Arguments, subjects); err != nil {
 			text, bad = "Déclaration refusée : "+err.Error(), true
 		}
 		return ok(map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}, "isError": bad})

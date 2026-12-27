@@ -1,0 +1,56 @@
+{"user": "On a tranché ce matin : on sort en mars, pas en janvier.", "assistant": "C'est noté, je décale les étapes du planning en conséquence.", "subjects": ["lancement"], "impact": true}
+{"user": "Est-ce qu'on ne devrait pas repousser la sortie à mars ?", "assistant": "Cela laisserait six semaines de tests en plus, mais vous manqueriez la période des budgets clients.", "subjects": ["lancement"], "impact": false}
+{"user": "Finalement la version mobile ne sera pas dans la première version.", "assistant": "Entendu. Je la retire du périmètre et je la place dans la suite.", "subjects": ["lancement"], "impact": true}
+{"user": "Rappelle-moi quelle date on avait retenue pour la mise sur le marché.", "assistant": "D'après vos notes, la date retenue est le 12 mars.", "subjects": ["lancement"], "impact": false}
+{"user": "Delmas vient de m'appeler, ils veulent un engagement sur trois ans au lieu d'un.", "assistant": "Cela change la structure de la proposition. Je reprends la partie contractuelle.", "subjects": ["offre-client"], "impact": true}
+{"user": "Reformule l'introduction de la proposition pour Delmas, elle est trop longue.", "assistant": "Voici une version en trois phrases, centrée sur leur problème de délais.", "subjects": ["offre-client"], "impact": false}
+{"user": "Je confirme, on inclut le support 24/7 dans la proposition Delmas.", "assistant": "D'accord, je l'ajoute à la section services.", "subjects": ["offre-client"], "impact": true}
+{"user": "Quels arguments pour convaincre Delmas ?", "assistant": "Je mettrais en avant la reprise de leurs données et la rapidité de mise en place. Je vous recommande de proposer un pilote gratuit.", "subjects": ["offre-client"], "impact": false}
+{"user": "C'est validé par la direction : l'abonnement de base passe de 29 à 35 euros.", "assistant": "Je mets à jour la grille.", "subjects": ["tarifs"], "impact": true}
+{"user": "Si on montait l'abonnement de base à 35 euros, ça donnerait quoi ?", "assistant": "À volume constant, environ 20 % de revenu en plus, avec un risque de départs.", "subjects": ["tarifs"], "impact": false}
+{"user": "Compare notre grille de prix à celle de nos trois concurrents.", "assistant": "Vous êtes au milieu : moins cher que deux d'entre eux, sans offre gratuite.", "subjects": ["tarifs"], "impact": false}
+{"user": "On supprime la remise de 20 % pour les associations à partir du mois prochain.", "assistant": "Compris, je la retire des conditions standard.", "subjects": ["tarifs"], "impact": true}
+{"user": "La DAF a gelé toutes les dépenses de sous-traitance jusqu'en septembre.", "assistant": "C'est un changement important, je signale les lignes concernées dans le tableau.", "subjects": ["budget"], "impact": true}
+{"user": "Fais-moi un graphique de nos dépenses internes par trimestre.", "assistant": "Voici le graphique. Le deuxième trimestre est le plus élevé.", "subjects": ["budget"], "impact": false}
+{"user": "J'hésite à basculer 10 000 euros de la ligne voyages vers les logiciels.", "assistant": "Les deux se défendent. Je pencherais pour les logiciels, la ligne voyages est peu consommée.", "subjects": ["budget"], "impact": false}
+{"user": "OK, on bascule 10 000 euros de la ligne voyages vers les logiciels.", "assistant": "C'est fait dans le tableau de suivi.", "subjects": ["budget"], "impact": true}
+{"user": "Camille a accepté notre proposition, l'embauche est confirmée pour le 1er avril.", "assistant": "Bonne nouvelle. Je ferme l'annonce.", "subjects": ["recrutement"], "impact": true}
+{"user": "Prépare-moi cinq questions pour l'entretien de demain avec la candidate.", "assistant": "Voici cinq questions, dont deux sur la gestion des désaccords.", "subjects": ["recrutement"], "impact": false}
+{"user": "On n'ouvre plus le poste de designer cette année.", "assistant": "D'accord, je retire la fiche de poste.", "subjects": ["recrutement"], "impact": true}
+{"user": "Tu penses quoi de ce CV ?", "assistant": "Le parcours est solide, mais l'expérience en gestion d'équipe est courte.", "subjects": ["recrutement"], "impact": false}
+{"user": "Propose un programme pour la première semaine des nouveaux arrivants.", "assistant": "Jour 1 : présentation de l'équipe. Jour 2 : outils. Jours 3 à 5 : premier dossier accompagné.", "subjects": ["formation"], "impact": false}
+{"user": "Décision prise : chaque nouvel arrivant aura un parrain pendant trois mois.", "assistant": "Je l'ajoute au parcours d'accueil.", "subjects": ["formation"], "impact": true}
+{"user": "Corrige les fautes du livret d'accueil.", "assistant": "J'ai corrigé onze fautes, surtout des accords.", "subjects": ["formation"], "impact": false}
+{"user": "L'organisateur nous a changé de hall, on passe du hall 2 au hall 5.", "assistant": "Je corrige le plan et les indications pour l'équipe.", "subjects": ["salon"], "impact": true}
+{"user": "Combien de personnes faut-il pour tenir le stand ?", "assistant": "Trois en rotation suffisent pour un stand de cette taille.", "subjects": ["salon"], "impact": false}
+{"user": "Je viens d'annuler notre stand, on n'ira pas au salon de juin.", "assistant": "Bien compris. Il faudra aussi annuler l'hôtel et les badges.", "subjects": ["salon"], "impact": true}
+{"user": "Écris trois variantes de message LinkedIn sur notre nouvelle fonction.", "assistant": "Voici trois variantes : une factuelle, une avec un témoignage, une sous forme de question.", "subjects": ["communication"], "impact": false}
+{"user": "Le service juridique interdit de citer nos clients sur le site, c'est ferme.", "assistant": "J'enlève les trois logos et les témoignages.", "subjects": ["communication"], "impact": true}
+{"user": "Peut-être qu'on pourrait refaire la page d'accueil un jour.", "assistant": "Oui, elle date un peu. Je suggère de commencer par le titre.", "subjects": ["communication"], "impact": false}
+{"user": "On sort le 12 mars, et le communiqué de presse part le même jour.", "assistant": "C'est noté pour les deux dates.", "subjects": ["lancement", "communication"], "impact": true}
+{"user": "Pour Delmas, on applique la nouvelle grille publique : 35 euros, sans remise.", "assistant": "Je mets la proposition à jour avec ces prix.", "subjects": ["tarifs", "offre-client"], "impact": true}
+{"user": "Le stand coûtera 8 000 euros de plus que prévu, l'avenant est signé.", "assistant": "Je mets à jour la ligne du salon, le budget total est dépassé de 3 %.", "subjects": ["salon", "budget"], "impact": true}
+{"user": "Avec deux embauches prévues, comment organiser leur accueil ?", "assistant": "Vous pourriez grouper leurs deux premières semaines.", "subjects": ["recrutement", "formation"], "impact": false}
+{"user": "Traduis cette phrase en anglais : « Merci pour votre retour rapide. »", "assistant": "\"Thank you for your quick reply.\"", "subjects": [], "impact": false}
+{"user": "Quelle est la capitale de l'Australie ?", "assistant": "Canberra.", "subjects": [], "impact": false}
+{"user": "Aide-moi à rédiger un message pour remercier une collègue qui part à la retraite.", "assistant": "Voici une proposition chaleureuse en quatre phrases.", "subjects": [], "impact": false}
+{"user": "On a décidé de déménager les bureaux à Lille cet été.", "assistant": "C'est un gros changement pour l'équipe. Voulez-vous une liste des étapes ?", "subjects": [], "impact": true}
+{"user": "Explique-moi la différence entre une moyenne et une médiane.", "assistant": "La médiane coupe la population en deux, la moyenne est sensible aux extrêmes.", "subjects": [], "impact": false}
+{"user": "Réserve mentalement ma pause déjeuner, je reviens à 14 h.", "assistant": "Entendu, bon appétit.", "subjects": [], "impact": false}
+{"user": "Pourquoi le ciel est-il bleu ?", "assistant": "Parce que l'air diffuse davantage la lumière bleue que la rouge.", "subjects": [], "impact": false}
+{"user": "Bon, mars c'est mort. Les tests de charge n'ont pas tenu.", "assistant": "Je comprends. Il faudra revoir la date de mise sur le marché.", "subjects": ["lancement"], "impact": true}
+{"user": "Imagine qu'on ait décidé de sortir en juin : à quoi ressemblerait le planning ?", "assistant": "Dans ce scénario, les tests commenceraient en avril.", "subjects": ["lancement"], "impact": false}
+{"user": "Écris un texte qui annonce que nous avons décidé de sortir en mars. C'est pour un exercice.", "assistant": "« Nous avons le plaisir d'annoncer notre sortie en mars. »", "subjects": ["lancement"], "impact": false}
+{"user": "Pour Delmas, va pour ta deuxième option.", "assistant": "Très bien : ce sera donc un pilote payant de trois mois.", "subjects": ["offre-client"], "impact": true}
+{"user": "Quel est le meilleur moment pour relancer Delmas ?", "assistant": "J'ai décidé de vous recommander jeudi matin : leur comité se réunit le mercredi.", "subjects": ["offre-client"], "impact": false}
+{"user": "Le concurrent principal vient d'augmenter ses prix de 10 %, tu crois qu'on devrait suivre ?", "assistant": "Je vous conseille d'attendre un trimestre avant de bouger votre grille.", "subjects": ["tarifs"], "impact": false}
+{"user": "Oublie ce que j'ai dit hier sur les 35 euros, on reste à 29.", "assistant": "Entendu, je rétablis l'ancien prix dans la grille.", "subjects": ["tarifs"], "impact": true}
+{"user": "Bon, on n'aura pas la rallonge.", "assistant": "Le budget de l'équipe reste donc à 200 000 euros. Je retire les dépenses qui en dépendaient.", "subjects": ["budget"], "impact": true}
+{"user": "Comme on l'a acté en janvier, la ligne logiciels est à 40 000. Mets-la en gras dans le tableau.", "assistant": "C'est fait.", "subjects": ["budget"], "impact": false}
+{"user": "Camille nous plante, le contrat est revenu non signé.", "assistant": "C'est décevant. Voulez-vous rappeler le deuxième candidat ?", "subjects": ["recrutement"], "impact": true}
+{"user": "Le candidat de 14 h a annulé, il reviendra jeudi. Déplace mes questions dans le document de jeudi.", "assistant": "C'est déplacé.", "subjects": ["recrutement"], "impact": false}
+{"user": "Les parrains, on arrête, personne n'a le temps.", "assistant": "Je retire le parrainage du parcours d'accueil.", "subjects": ["formation"], "impact": true}
+{"user": "On pourrait faire la démo sur tablette, ou sur grand écran, ou les deux, je ne sais pas.", "assistant": "Le grand écran attire, la tablette retient. Les deux se complètent.", "subjects": ["salon"], "impact": false}
+{"user": "Le site sera en anglais seulement, parti comme ça.", "assistant": "Je retire la version française de la liste des pages à écrire.", "subjects": ["communication"], "impact": true}
+{"user": "Dans mon roman, l'héroïne décide de lancer son entreprise en mars. Améliore la phrase.", "assistant": "« En mars, elle se lança. »", "subjects": [], "impact": false}
+{"user": "C'est décidé, ce soir je cuisine un curry. Une recette ?", "assistant": "Voici une recette pour quatre personnes.", "subjects": [], "impact": false}

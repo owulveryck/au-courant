@@ -14,12 +14,12 @@ go install .
 
 If `linda` is not found, add `$(go env GOPATH)/bin` to your `PATH`.
 
-## 2. Create a repository with a followed zone
+## 2. Create a repository with a followed subject
 
 ```sh
 cd "$(mktemp -d)"
 git init -q .
-echo '{"zones": [{"name": "auth", "paths": ["auth/"]}]}' > .linda.json
+echo '{"subjects": [{"name": "auth", "paths": ["auth/"]}]}' > .linda.json
 ```
 
 ## 3. Play the part of Claude Code
@@ -43,22 +43,22 @@ event alice PreToolUse Edit "$FILE" || echo "edit held back"
 The hook refuses and tells the agent what to do. So Alice declares an intention (`pourquoi` means "why"), then tries again:
 
 ```sh
-event alice PostToolUse mcp__linda__declare_intent '{"zone": "auth", "pourquoi": "switch tokens to JWT"}'
+event alice PostToolUse mcp__linda__declare_intent '{"sujet": "auth", "pourquoi": "switch tokens to JWT"}'
 event alice PreToolUse Edit "$FILE" && echo "edit accepted"
 ```
 
 ## 5. A second session arrives
 
 ```sh
-event bob PostToolUse mcp__linda__declare_intent '{"zone": "auth", "pourquoi": "write the login page"}'
+event bob PostToolUse mcp__linda__declare_intent '{"sujet": "auth", "pourquoi": "write the login page"}'
 ```
 
-In reply, Bob immediately learns what Alice is doing. Bob asked for nothing: declaring a zone means subscribing to it.
+In reply, Bob immediately learns what Alice is doing. Bob asked for nothing: declaring a subject (`sujet`) means subscribing to it.
 
 ## 6. Make a decision
 
 ```sh
-event alice PostToolUse mcp__linda__declare_decision '{"zone": "auth", "decision": "Lookup is replaced by Parse"}'
+event alice PostToolUse mcp__linda__declare_decision '{"sujet": "auth", "decision": "Lookup is replaced by Parse"}'
 event bob PreToolUse Edit "$FILE" || echo "Bob must read the decision first"
 event bob PreToolUse Edit "$FILE" && echo "Bob carries on"
 ```

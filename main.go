@@ -5,20 +5,32 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"time"
 
+	"github.com/owulveryck/llm-linda/core"
 	ts "github.com/owulveryck/llm-linda/tuplespace"
 )
 
 const usage = `linda : ce que font les sessions d'agents, dans un espace de tuples
 
-  linda hook          traite un événement Claude Code lu sur l'entrée standard
-  linda mcp           sert les outils de déclaration à Claude Code
-  linda ls [champ...] affiche les tuples ; '?' accepte toute valeur
+  linda hook                     traite un événement Claude Code lu sur l'entrée standard
+  linda mcp                      sert les outils de déclaration à Claude Code
+  linda ls [champ...]            affiche les tuples ; '?' accepte toute valeur
+  linda subject                  affiche les sujets suivis
+  linda subject open NOM DESC    ouvre un sujet
+  linda subject close NOM        ferme un sujet ouvert ainsi
+  linda eval DOSSIER             mesure le classifieur sur des échanges annotés
 
-Un tuple : (genre, session, branche, zone, texte, heure)
-Genres : intention, décision, modif
+Un tuple : (genre, session, branche, sujet, texte, heure)
+Genres : intention, décision, modif, abonnement
+
+LINDA_SUBJECTS    commande qui fournit d'autres sujets
+LINDA_CLASSIFIER  « claude », ou une commande
+LINDA_SPACE       fichier de l'espace local
 `
 
 func main() {
@@ -32,12 +44,20 @@ func main() {
 	case "hook":
 		os.Exit(runHook(ctx, os.Stdin, os.Stdout, os.Stderr))
 	case "mcp":
-		var r *repo
-		if r, err = openRepo(ctx, "."); err == nil {
-			err = serveMCP(r.zones, os.Stdin, os.Stdout)
+		var w *workspace
+		if w, err = openWorkspace(ctx, "."); err == nil {
+			err = serveMCP(ctx, w.core.Source, 5*time.Second, os.Stdin, os.Stdout)
 		}
 	case "ls":
 		err = list(ctx, os.Args[2:])
+	case "subject":
+		err = subject(ctx, os.Args[2:])
+	case "eval":
+		if len(os.Args) != 3 {
+			err = errors.New("usage : linda eval DOSSIER")
+		} else {
+			err = evaluate(ctx, classifier(), os.Args[2], os.Stdout)
+		}
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -48,12 +68,39 @@ func main() {
 	}
 }
 
-func list(ctx context.Context, args []string) error {
-	r, err := openRepo(ctx, ".")
+func subject(ctx context.Context, args []string) error {
+	w, err := openWorkspace(ctx, ".")
 	if err != nil {
 		return err
 	}
-	p := everything
+	switch {
+	case len(args) == 0:
+		subjects, err := w.core.Source.Subjects(ctx)
+		for _, s := range subjects {
+			fmt.Printf("%s : %s\n", s.Name, s.Description)
+		}
+		return err
+	case len(args) == 3 && args[0] == "open":
+		subjects, err := w.core.Source.Subjects(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(core.Names(subjects), args[1]) {
+			return fmt.Errorf("le sujet %q existe déjà", args[1])
+		}
+		return w.opened.Open(ctx, args[1], args[2])
+	case len(args) == 2 && args[0] == "close":
+		return w.opened.Close(ctx, args[1])
+	}
+	return errors.New("usage : linda subject [open NOM DESCRIPTION | close NOM]")
+}
+
+func list(ctx context.Context, args []string) error {
+	w, err := openWorkspace(ctx, ".")
+	if err != nil {
+		return err
+	}
+	p := core.Everything
 	if len(args) > 0 {
 		p = nil
 		for _, a := range args {
@@ -69,7 +116,7 @@ func list(ctx context.Context, args []string) error {
 			p = append(p, v)
 		}
 	}
-	found, _, err := r.space.Since(ctx, p, "")
+	found, _, err := w.core.Space.Since(ctx, p, "")
 	for _, t := range found {
 		fmt.Println(t)
 	}

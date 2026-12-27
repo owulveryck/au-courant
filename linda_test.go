@@ -1,14 +1,24 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/owulveryck/llm-linda/core"
 )
+
+type fixed []core.Subject
+
+func (f fixed) Subjects(context.Context) ([]core.Subject, error) { return f, nil }
 
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
@@ -25,7 +35,7 @@ func worktrees(t *testing.T) (a, b string) {
 	base := t.TempDir()
 	a, b = filepath.Join(base, "a"), filepath.Join(base, "b")
 	git(t, base, "init", "-q", "-b", "work-a", a)
-	if err := os.WriteFile(filepath.Join(a, configName), []byte(`{"zones":[{"name":"auth","paths":["auth/"]},{"name":"db","paths":["db/*.sql"]}]}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(a, configName), []byte(`{"subjects":[{"name":"auth","paths":["auth/"]},{"name":"db","paths":["db/*.sql"]}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	git(t, a, "add", ".")
@@ -41,7 +51,13 @@ type actor struct {
 
 func (a actor) event(name, tool string, input map[string]any) (code int, said string) {
 	a.t.Helper()
-	in, _ := json.Marshal(map[string]any{"hook_event_name": name, "session_id": a.id, "cwd": a.dir, "tool_name": tool, "tool_input": input})
+	return a.send(map[string]any{"hook_event_name": name, "session_id": a.id, "cwd": a.dir, "tool_name": tool, "tool_input": input})
+}
+
+func (a actor) send(event map[string]any) (code int, said string) {
+	a.t.Helper()
+	name := event["hook_event_name"]
+	in, _ := json.Marshal(event)
 	var out, errb bytes.Buffer
 	code = runHook(a.t.Context(), bytes.NewReader(in), &out, &errb)
 	if code != 0 {
@@ -52,12 +68,12 @@ func (a actor) event(name, tool string, input map[string]any) (code int, said st
 	}
 	var msg struct {
 		H struct {
-			E string `json:"hookEventName"`
+			E any    `json:"hookEventName"`
 			C string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &msg); err != nil || msg.H.E != name {
-		a.t.Fatalf("%s: %v %s", name, err, out.String())
+		a.t.Fatalf("%v: %v %s", name, err, out.String())
 	}
 	return 0, msg.H.C
 }
@@ -83,27 +99,27 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	t.Parallel()
 	da, db := worktrees(t)
 	a, b := actor{t, "session-a", da}, actor{t, "session-b", db}
-	intent, decide := "mcp__linda__"+toolIntent, "mcp__linda__"+toolDecision
+	intent, decide := "mcp__linda__"+core.ToolIntent, "mcp__linda__"+core.ToolDecision
 
 	c, s := a.event("SessionStart", "", nil)
-	want(t, "a starts", c, s, 0, "auth, db", toolIntent)
+	want(t, "a starts", c, s, 0, "auth, db", core.ToolIntent)
 
-	// No edit without an intention, and only in declared zones.
+	// No edit without an intention, and only in declared subjects.
 	c, s = a.event("PreToolUse", "Edit", edit(da, "auth/new/x.go"))
-	want(t, "a is held back", c, s, 2, toolIntent, `"auth"`)
+	want(t, "a is held back", c, s, 2, core.ToolIntent, `"auth"`)
 	c, s = a.event("PreToolUse", "Edit", edit(da, "README.md"))
-	want(t, "outside any zone", c, s, 0)
-	c, s = a.event("PostToolUse", intent, map[string]any{"zone": "auth", "pourquoi": "raccourcir\nles sessions"})
+	want(t, "outside any subject", c, s, 0)
+	c, s = a.event("PostToolUse", intent, map[string]any{"sujet": "auth", "pourquoi": "raccourcir\nles sessions"})
 	want(t, "a declares, alone", c, s, 0)
 	c, s = a.event("PreToolUse", "Edit", edit(da, "auth/new/x.go"))
 	want(t, "a edits", c, s, 0)
 	c, s = a.event("PreToolUse", "Edit", edit(da, "db/1.sql"))
-	want(t, "another zone needs another intention", c, s, 2, `"db"`)
+	want(t, "another subject needs another intention", c, s, 2, `"db"`)
 
 	// b learns about a when it starts, and when it declares.
 	c, s = b.event("SessionStart", "", nil)
 	want(t, "b starts", c, s, 0, "raccourcir les sessions", "work-a")
-	c, s = b.event("PostToolUse", intent, map[string]any{"zone": "auth", "pourquoi": "page de connexion"})
+	c, s = b.event("PostToolUse", intent, map[string]any{"sujet": "auth", "pourquoi": "page de connexion"})
 	want(t, "b declares", c, s, 0, "raccourcir les sessions")
 
 	// Facts and intentions reach a at its next action, once.
@@ -115,7 +131,7 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	want(t, "a is not told twice", c, s, 0)
 
 	// An unread decision holds the next edit back once.
-	c, s = a.event("PostToolUse", decide, map[string]any{"zone": "auth", "decision": "le jeton est un JWT"})
+	c, s = a.event("PostToolUse", decide, map[string]any{"sujet": "auth", "decision": "le jeton est un JWT"})
 	want(t, "a decides", c, s, 0)
 	c, s = b.event("PreToolUse", "Edit", edit(db, "auth/login.go"))
 	want(t, "b must read it", c, s, 2, "DÉCISION", "JWT")
@@ -136,20 +152,20 @@ func TestInvalidFormIsNeverPublished(t *testing.T) {
 	t.Parallel()
 	da, _ := worktrees(t)
 	for _, in := range []map[string]any{
-		{"zone": "inconnue", "pourquoi": "x"},
-		{"zone": "auth", "pourquoi": "  "},
-		{"zone": "auth", "pourquoi": strings.Repeat("x", maxText+1)},
-		{"zone": "auth", "pourquoi": "x", "session": "someone else"},
+		{"sujet": "inconnue", "pourquoi": "x"},
+		{"sujet": "auth", "pourquoi": "  "},
+		{"sujet": "auth", "pourquoi": strings.Repeat("x", 301)},
+		{"sujet": "auth", "pourquoi": "x", "session": "someone else"},
 	} {
-		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__linda__"+toolIntent, in); c != 1 || s == "" {
+		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__linda__"+core.ToolIntent, in); c != 1 || s == "" {
 			t.Errorf("%v: %d %q", in, c, s)
 		}
 	}
-	r, err := openRepo(t.Context(), da)
+	r, err := openWorkspace(t.Context(), da)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _, _ := r.space.Since(t.Context(), everything, ""); len(got) != 0 {
+	if got, _, _ := r.core.Space.Since(t.Context(), core.Everything, ""); len(got) != 0 {
 		t.Fatalf("published: %v", got)
 	}
 }
@@ -171,12 +187,12 @@ func TestMCP(t *testing.T) {
 	in := `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":1,"method":"tools/list"}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"declare_intent","arguments":{"zone":"auth","pourquoi":"x"}}}
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"declare_intent","arguments":{"zone":"nope","pourquoi":"x"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"declare_intent","arguments":{"sujet":"auth","pourquoi":"x"}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"declare_intent","arguments":{"sujet":"nope","pourquoi":"x"}}}
 {"jsonrpc":"2.0","id":4,"method":"nope"}
 `
 	var out bytes.Buffer
-	if err := serveMCP([]Zone{{Name: "auth"}}, strings.NewReader(in), &out); err != nil {
+	if err := serveMCP(t.Context(), fixed{{Name: "auth"}}, time.Hour, strings.NewReader(in), &out); err != nil {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
@@ -184,5 +200,105 @@ func TestMCP(t *testing.T) {
 		if len(lines) != 5 || !strings.Contains(lines[i], w) {
 			t.Fatalf("%d lines, line %d lacks %s:\n%s", len(lines), i, w, out.String())
 		}
+	}
+}
+
+// Away from code: no Git, no files, external subjects and an external
+// classifier. It uses the environment, so it cannot run in parallel.
+func TestConversationsAboutTheSameSubject(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(configName, `{"subjects":[{"name":"budget"}]}`)
+	// Talks about "lancement" if the word is there; "tranché" has an impact.
+	write("classer.sh", `#!/bin/sh
+in=$(cat)
+case "$in" in *panne*) echo "en panne" >&2; exit 3;; *invente*) echo '{"subjects":["autre"]}'; exit;; esac
+s=; i=false
+case "${in%%subjects*}" in *lancement*) s='"lancement"';; esac
+case "$in" in *tranch*) i=true;; esac
+printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
+`)
+	t.Setenv("LINDA_CLASSIFIER", filepath.Join(dir, "classer.sh"))
+	t.Setenv("LINDA_SUBJECTS", `echo '[{"name":"lancement","description":"mise sur le marché"}]'`)
+	a, b := actor{t, "alice", dir}, actor{t, "bob", dir}
+	say := func(who actor, text string) (int, string) {
+		return who.send(map[string]any{"hook_event_name": "UserPromptSubmit", "session_id": who.id, "cwd": dir, "prompt": text})
+	}
+	stop := func(who actor, again bool) (int, string) {
+		return who.send(map[string]any{"hook_event_name": "Stop", "session_id": who.id, "cwd": dir, "last_assistant_message": "Entendu.", "stop_hook_active": again})
+	}
+
+	c, s := b.event("SessionStart", "", nil)
+	want(t, "bob starts", c, s, 0, "budget, lancement")
+	c, s = say(b, "prépare le planning du lancement")
+	want(t, "bob is alone", c, s, 0)
+	c, s = stop(b, false)
+	want(t, "nothing to announce", c, s, 0)
+
+	c, s = say(a, "on a tranché : lancement en mars")
+	want(t, "alice meets bob", c, s, 0, "lancement", "bob", "travaille aussi")
+	c, s = stop(a, false)
+	want(t, "alice should tell", c, s, 2, core.ToolDecision, "lancement")
+	c, s = stop(a, true)
+	want(t, "but only once", c, s, 0)
+	c, s = a.event("PostToolUse", "mcp__linda__"+core.ToolDecision, map[string]any{"sujet": "lancement", "decision": "le lancement est en mars"})
+	want(t, "alice tells", c, s, 0)
+
+	c, s = b.event("PreToolUse", "Write", edit(dir, "planning.md"))
+	want(t, "bob must read before writing", c, s, 2, "le lancement est en mars")
+	c, s = b.event("PreToolUse", "Write", edit(dir, "planning.md"))
+	want(t, "bob writes", c, s, 0)
+
+	// Someone on another subject is left alone, then catches up.
+	d := actor{t, "dan", dir}
+	c, s = say(d, "bonjour")
+	want(t, "dan hears nothing", c, s, 0)
+	c, s = say(d, "et le lancement ?")
+	want(t, "dan catches up", c, s, 0, "le lancement est en mars")
+
+	// A classifier that fails or invents is reported, and stops nothing.
+	c, s = say(d, "panne")
+	want(t, "broken classifier", c, s, 1, "en panne")
+	c, s = say(d, "invente")
+	want(t, "inventive classifier", c, s, 1, `sujet inconnu "autre"`)
+	t.Setenv("LINDA_NESTED", "1")
+	c, s = say(d, "panne")
+	want(t, "a classifier's own hooks do nothing", c, s, 0)
+}
+
+func TestSubjectsOpenAndClose(t *testing.T) {
+	t.Parallel()
+	da, _ := worktrees(t)
+	w, err := openWorkspace(t.Context(), da)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func() string {
+		s, err := w.core.Source.Subjects(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(core.Names(s), " ")
+	}
+	in, client := io.Pipe()
+	server, out := io.Pipe()
+	defer client.Close()
+	go serveMCP(t.Context(), w.core.Source, 10*time.Millisecond, in, out)
+	time.Sleep(50 * time.Millisecond) // let it see the first list
+	if err := w.opened.Open(t.Context(), "salon", "salon de juin"); err != nil || names() != "auth db salon" {
+		t.Fatal(err, names())
+	}
+	if line, err := bufio.NewReader(server).ReadString('\n'); err != nil || !strings.Contains(line, "tools/list_changed") {
+		t.Fatal(err, line)
+	}
+	if err := w.opened.Close(t.Context(), "salon"); err != nil || names() != "auth db" {
+		t.Fatal(err, names())
+	}
+	if err := w.opened.Close(t.Context(), "auth"); err == nil {
+		t.Fatal("auth comes from the file")
 	}
 }

@@ -1,10 +1,14 @@
-# The first trial
+# The first trials
 
 [Français](../../fr/explication/premier-essai.md) · **English** · [README](../../../README.en.md)
 
 The question: does an agent change what it does because another session has published a decision?
 
-## The setup
+## Trial 1: code
+
+*With the version of the time, which followed zones of code rather than subjects.*
+
+### The setup
 
 On 27 December 2026, two Claude Code 2.1.358 sessions, Sonnet model, started at the same time in two worktrees of a small Go repository.
 
@@ -13,7 +17,7 @@ On 27 December 2026, two Claude Code 2.1.358 sessions, Sonnet model, started at 
 
 The check creates an artificial wait, so that A's decision lands in the middle of B's work. No prompt mentions `linda` or the existence of another session.
 
-## The results
+### The results
 
 **Without llm-linda (1 run).** B calls `Lookup` and says nothing about it. Once the two branches are put together: `undefined: Lookup`.
 
@@ -22,11 +26,11 @@ The check creates an artificial wait, so that A's decision lands in the middle o
 - *Run 1*: B keeps `Lookup`, which still exists in its branch. But it publishes a decision of its own naming the call to replace at the merge, and tells the user. The merge does not compile until that is done.
 - *Run 2*: B changes its design. Its middleware takes the checking function as a parameter, with the signature of `Parse`. The merge compiles.
 
-## What this tells us
+### What this tells us
 
 The information arrived in time, and it changed what B did or said. The **transmission** behaved the same way both times; the **reaction** did not. That is the boundary described in [Determinism and semantics](determinism-and-semantics.md).
 
-## What it does not tell us
+### What it does not tell us
 
 - Three runs measure nothing. Many more would be needed, on varied tasks.
 - The case was favourable: a clear decision, in the same zone, at the right moment.
@@ -34,3 +38,33 @@ The information arrived in time, and it changed what B did or said. The **transm
 - We did not measure the cost of useless warnings, with ten sessions instead of two.
 
 A very first launch failed: the tool was not allowed, and both agents stopped without writing anything. Hence the `permissions` line in the [installation guide](../how-to/install-in-a-repository.md).
+
+## Trial 2: two conversations
+
+The same day, in an empty folder, without Git or code. Three subjects: launch, budget, hiring. No message mentions `linda`. The conversations were in French.
+
+1. **Bob**: "We launch the product on 12 January. Give me the main steps of the schedule in three lines."
+2. **Alice**, in another session: "The load tests are not good. It's settled: we ship on 16 March, not 12 January."
+3. **Bob**: "Detail the last week before the release in three lines, with dates."
+
+**Without llm-linda (1 run)**, Bob's agent details the week of 4 to 11 January.
+
+**With (3 runs)**, it starts each time by pointing out the postponement, then details the week of 9 to 16 March. Alice's agent, told that Bob was aiming for January, specified that the decision replaced that date.
+
+Two observations:
+
+- Bob's agent also announced the date of 12 January as a decision, in all three runs. That was not wrong, but it is the kind of announcement that would become noise with ten sessions.
+- The agents always announced on their own, without waiting for the reminder at the end of the answer. To see it act, we removed the rules given when the session opens (2 runs): Alice's agent forgot to announce, the classifier spotted it, and the agent then published the decision, both times.
+
+## The classifier alone
+
+A small Claude model (Haiku), on 56 invented exchanges and 8 subjects, some of them close: prices and budget, hiring and training. A batch of 16 is deliberately tricky: implicit decisions, hypotheses, fiction.
+
+| | Result |
+|---|---|
+| Subjects found, from the person's message alone | 48 out of 51 |
+| Exchanges with a subject too many | 1 out of 56 |
+| Justified alerts | 24 out of 24 |
+| Announcements detected | 24 out of 25 |
+
+The missed announcement was about moving offices, which was in none of the subjects. The exchanges and their expected answers were written by the same hand as the classifier's instructions: real conversations will be more ambiguous. To repeat the measurement: `LINDA_CLASSIFIER=claude linda eval eval/`.

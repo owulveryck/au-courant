@@ -4,22 +4,25 @@
 
 ## Tuples
 
-They all have the same shape: `(kind, session, branch, zone, text, time)`.
+What sessions say and do always has the same shape: `(kind, session, branch, subject, text, time)`.
 
 | Kind | Written by | Text | Goes away |
 |---|---|---|---|
 | `intention` | The `declare_intent` tool | What the session is going to do | When the session ends |
-| `décision` | The `declare_decision` tool | The choice being announced | Never |
+| `décision` | The `declare_decision` tool | The decision or fact being announced | Never |
+| `abonnement` (subscription) | Code, when the session talks about a subject or declares it | Empty | When the session ends |
 | `modif` | The hook, after an edit | The path of the file | Never |
+
+A subject opened with `linda subject open` is a tuple `("sujet", name, description)`. Outside Git, the branch is empty.
 
 ## Tools
 
 | Tool | Fields |
 |---|---|
-| `declare_intent` | `zone`, `pourquoi` (why) |
-| `declare_decision` | `zone`, `decision` |
+| `declare_intent` | `sujet` (subject), `pourquoi` (why) |
+| `declare_decision` | `sujet`, `decision` |
 
-`zone` must be a zone from `.linda.json`. The text is 1 to 300 characters long; line breaks are replaced by spaces. Any other field is refused.
+`sujet` must be in the current list. The text is 1 to 300 characters long; line breaks are replaced by spaces. Any other field is refused.
 
 The tool only validates. The `PostToolUse` hook does the publishing.
 
@@ -30,18 +33,19 @@ The tool only validates. The `PostToolUse` hook does the publishing.
 | Event | Effect |
 |---|---|
 | `SessionStart` | Recalls the rules, shows the intentions and decisions of others |
-| `UserPromptSubmit` | Shows what is new |
-| `PreToolUse` | Holds the edit back if the zone has not been declared, or if an unread decision has just arrived; otherwise, shows what is new |
+| `UserPromptSubmit` | Has the subjects of the message recognised, subscribes the session to them, shows what is new |
+| `PreToolUse` | Holds the edit back if the file depends on an undeclared subject, or if an unread decision has just arrived; otherwise, shows what is new |
 | `PostToolUse` | Publishes a `modif` or a declaration, then shows what is new |
-| `SessionEnd` | Withdraws the session's intentions |
+| `Stop` | Has the exchange judged; if it deserves an announcement the agent has not made, asks for it once |
+| `SessionEnd` | Withdraws the session's intentions and subscriptions |
 
-**What is new** means the tuples of other sessions, in the zones the session has declared, that it has not seen yet. A first intention in a zone also shows everything already said there.
+**What is new** means the tuples of other sessions, on the subjects the session is subscribed to, that it has not seen yet. Subscribing to a subject also shows everything already said about it.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | The action goes ahead |
 | 1 | `linda` has a problem and reports it; the action goes ahead |
-| 2 | Edit held back; the reason is given to the agent |
+| 2 | Edit held back, or announcement requested; the reason is given to the agent |
 
 ## Commands
 
@@ -49,13 +53,23 @@ The tool only validates. The `PostToolUse` hook does the publishing.
 |---|---|
 | `linda hook` | Handles an event |
 | `linda mcp` | Serves the tools |
-| `linda ls` | Prints all tuples |
+| `linda subject` | Prints the followed subjects |
+| `linda subject open NAME DESCRIPTION` | Opens a subject |
+| `linda subject close NAME` | Closes a subject opened this way; what was said about it stays |
+| `linda eval FOLDER` | Measures the classifier on `subjects.json` and `exchanges.jsonl` |
+| `linda ls` | Prints what sessions said and did |
 | `linda ls décision '?' '?' auth '?' '?'` | Prints the matching tuples |
 
 A pattern has as many fields as the tuple. `'?'` accepts any value; keep the quotes, the shell gives `?` a meaning of its own.
 
 ## Configuration
 
-`.linda.json`, at the root of the repository: `zones` is a list of `{"name", "paths"}`. A path ending in `/` covers a whole folder. Otherwise, it is a pattern where `*` does not cross `/`. The first zone that covers a file wins. Without zones, `linda` does nothing.
+`.linda.json`, at the root of the repository: `subjects` is a list of `{"name", "description", "paths"}`, where `paths` is optional. A path ending in `/` covers a whole folder. Otherwise, it is a pattern where `*` does not cross `/`. The first subject that covers a file wins. Without any subject, `linda` does nothing.
 
-`LINDA_SPACE`: path of the local space's file. By default, `.git/linda/space.jsonl`, shared by all the worktrees of the clone.
+| Variable | Role |
+|---|---|
+| `LINDA_CLASSIFIER` | `claude`, or a command. Absent: only files allow a subject to be recognised |
+| `LINDA_SUBJECTS` | A command that provides more subjects |
+| `LINDA_SPACE` | File of the local space. By default `.git/linda/space.jsonl`, shared by the clone's worktrees, or `.linda/space.jsonl` outside Git |
+
+The format of the commands is in [Plug in an adapter](../how-to/plug-in-an-adapter.md).
