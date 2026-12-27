@@ -1,5 +1,7 @@
 # Commandes
 
+**Français** · [English](../../en/reference/commands.md) · [README](../../../README.md)
+
 Toutes les commandes se lancent depuis le dépôt Git où travaille l'équipe.
 
 | Commande | Effet | Attend |

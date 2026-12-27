@@ -1,5 +1,7 @@
 # Installer Linda dans un dépôt d'équipe
 
+**Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.md)
+
 Chaque membre doit avoir la commande `linda` dans son `PATH` et le droit de pousser sur le dépôt.
 
 > Commencez par un dépôt de test privé. Les tuples contiennent des noms d'utilisateur et de branche, lisibles par toute personne qui peut lire le dépôt.

@@ -1,5 +1,7 @@
 # Premiers pas
 
+**Français** · [English](../../en/tutorial/getting-started.md) · [README](../../../README.md)
+
 Nous allons faire travailler deux sessions sur le même dépôt et voir la seconde se faire arrêter avant le conflit. Tout se passe dans un dossier temporaire, sans toucher à GitHub. Il faut Git et Go.
 
 ## 1. Installer la commande

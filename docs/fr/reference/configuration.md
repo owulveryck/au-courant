@@ -1,5 +1,7 @@
 # Configuration, hooks et tuples réservés
 
+**Français** · [English](../../en/reference/configuration.md) · [README](../../../README.md)
+
 ## `.linda.json`
 
 Placé à la racine du dépôt. Facultatif : sans lui, aucune zone n'est protégée.

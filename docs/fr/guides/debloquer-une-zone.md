@@ -1,5 +1,7 @@
 # Débloquer une zone
 
+**Français** · [English](../../en/how-to/unblock-a-zone.md) · [README](../../../README.md)
+
 Une édition est refusée et vous voulez reprendre la zone `auth`.
 
 ## Voir qui la tient

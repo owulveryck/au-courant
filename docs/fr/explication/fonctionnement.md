@@ -1,5 +1,7 @@
 # Comment ça marche, et les limites
 
+**Français** · [English](../../en/explanation/how-it-works.md) · [README](../../../README.md)
+
 ## Un tuple est une ref Git
 
 Une branche est un nom qui pointe vers un commit. Un tuple est ici un nom, sous `refs/linda/`, qui pointe vers un petit fichier JSON. Ces refs ne sont pas des branches : un `git clone` ou un `git fetch` ordinaire ne les récupère pas.

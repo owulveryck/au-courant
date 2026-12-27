@@ -1,5 +1,7 @@
 # Suivre les dépendances et préparer une release
 
+**Français** · [English](../../en/how-to/dependencies-and-release.md) · [README](../../../README.md)
+
 Linda ne lit pas encore GitHub : ces tuples sont posés à la main ou par l'agent. Les noms utilisés ici sont une convention, l'outil ne les impose pas.
 
 ## Déclarer ce qu'on fait

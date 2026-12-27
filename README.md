@@ -1,5 +1,7 @@
 # llm-linda
 
+**Français** · [English](README.en.md)
+
 Un espace partagé où les sessions de travail d'une équipe, humains et agents, voient ce que font les autres. Il vit dans votre dépôt Git, sans serveur à installer.
 
 > Prototype. Testé avec un dépôt distant local, pas encore avec GitHub ni dans une vraie session Claude Code.
@@ -28,7 +30,31 @@ L'idée vient de Linda, un langage de coordination des années 1980. Les partici
 
 Git sert de table : toute l'équipe y a déjà accès, et il sait garantir qu'une fiche n'est prise qu'une fois.
 
-C'est une hypothèse, pas une certitude. Elle serait fausse si vos conflits viennent surtout de priorités floues ou de désaccords : un outil ne tranche pas à votre place. Voir [Pourquoi Linda](docs/explication/pourquoi-linda.md).
+C'est une hypothèse, pas une certitude. Elle serait fausse si vos conflits viennent surtout de priorités floues ou de désaccords : un outil ne tranche pas à votre place. Voir [Pourquoi Linda](docs/fr/explication/pourquoi-linda.md).
+
+## L'idée clé : un mécanisme déterministe, un sens laissé à l'agent
+
+Un agent comprend, mais il oublie parfois une consigne. Un programme n'oublie rien, mais il ne comprend pas. On donne donc à chacun ce qu'il sait faire.
+
+**Les hooks rendent la coordination déterministe.** Claude Code les lance lui-même, à des moments fixes. L'agent ne peut ni les oublier, ni décider de s'en passer.
+
+| Hook | Quand | Ce qu'il fait dans l'espace |
+|---|---|---|
+| `SessionStart` | La session s'ouvre | Signale la session, montre à l'agent ce que font les autres |
+| `PreToolUse` | Avant chaque édition | Prend la zone du fichier, ou **refuse l'édition** si une autre session la tient |
+| `SessionEnd` | La session se ferme | Rend les zones |
+
+**La sémantique reste à l'agent.** Dans `("intention", "Alice", 42, "modifie l'API auth")`, les premiers champs sont comparés à l'identique, pour retrouver la fiche à coup sûr. Le dernier est du texte libre, que `linda` transporte sans l'interpréter. C'est l'agent qui comprend qu'il est concerné.
+
+```mermaid
+flowchart LR
+  A["Agent<br/>comprend et juge"] -->|veut éditer| H["Hook<br/>s'exécute à chaque fois"]
+  H -->|prend la zone| L["linda<br/>compare à l'identique"]
+  L -->|retrait atomique| G["Dépôt Git<br/>un seul gagnant"]
+  H -.->|autorisé, ou refusé avec la raison| A
+```
+
+La règle tient en une phrase : **on prend par la forme, on lit par le sens.** Le détail est dans [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md).
 
 ## Où en est-on
 
@@ -52,14 +78,15 @@ linda in pr '?number' "dépend de" 12    # la prendre
 
 ## Documentation
 
-- **Apprendre** : [Premiers pas](docs/tutoriel/premiers-pas.md), deux sessions qui se coordonnent en dix minutes.
+- **Apprendre** : [Premiers pas](docs/fr/tutoriel/premiers-pas.md), deux sessions qui se coordonnent en dix minutes.
 - **Faire**
-  - [Installer Linda dans un dépôt d'équipe](docs/guides/installer-dans-un-depot.md)
-  - [Suivre les dépendances et préparer une release](docs/guides/dependances-et-release.md)
-  - [Débloquer une zone](docs/guides/debloquer-une-zone.md)
+  - [Installer Linda dans un dépôt d'équipe](docs/fr/guides/installer-dans-un-depot.md)
+  - [Suivre les dépendances et préparer une release](docs/fr/guides/dependances-et-release.md)
+  - [Débloquer une zone](docs/fr/guides/debloquer-une-zone.md)
 - **Consulter**
-  - [Commandes](docs/reference/commandes.md)
-  - [Configuration, hooks et tuples réservés](docs/reference/configuration.md)
+  - [Commandes](docs/fr/reference/commandes.md)
+  - [Configuration, hooks et tuples réservés](docs/fr/reference/configuration.md)
 - **Comprendre**
-  - [Pourquoi Linda](docs/explication/pourquoi-linda.md)
-  - [Comment ça marche, et les limites](docs/explication/fonctionnement.md)
+  - [Pourquoi Linda](docs/fr/explication/pourquoi-linda.md)
+  - [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md)
+  - [Comment ça marche, et les limites](docs/fr/explication/fonctionnement.md)

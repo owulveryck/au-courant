@@ -1,5 +1,7 @@
 # Pourquoi Linda
 
+**Français** · [English](../../en/explanation/why-linda.md) · [README](../../../README.md)
+
 ## Le vrai problème est l'invisible
 
 GitHub montre bien ce qui est fait : commits, PR, issues fermées. Il montre mal ce qui est **en train** de se faire. Tant qu'un développeur tenait un ou deux sujets à la fois, une discussion suffisait à combler ce trou.
@@ -23,7 +25,7 @@ Une consigne dans un prompt est suivie souvent, pas toujours. Un hook s'exécute
 - **au hook**, ce qui est mécanique : signaler la session, prendre la zone, la rendre ;
 - **à l'agent**, ce qui demande du jugement : « cette PR dépend de la 12 ».
 
-Le premier est fiable. Le second peut être faux, et aucun hook n'y changera rien.
+Le premier est fiable. Le second peut être faux, et aucun hook n'y changera rien. Ce partage est détaillé dans [Déterminisme et sémantique](determinisme-et-semantique.md).
 
 ## Pourquoi pas autre chose ?
 
