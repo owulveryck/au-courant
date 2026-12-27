@@ -29,10 +29,18 @@ C'est encourageant, pas concluant : peu d'essais, sur un cas construit pour l'oc
 
 ## Essayer
 
-Il faut Go, et Claude Code pour de vraies sessions.
+**Le voir en direct.** Deux vraies sessions Claude Code côte à côte dans tmux, avec le classifieur et l'espace partagé en dessous :
 
 ```sh
 git clone https://github.com/owulveryck/au-courant && cd au-courant
+make demo DEMO_LANG=fr
+```
+
+Il faut environ une minute, et Go, tmux et Claude Code connecté : les appels comptent dans votre usage. Ce que disent Alice et Bob est écrit d'avance ; ce que répondent les agents ne l'est pas. Tout se passe dans un dossier temporaire, effacé quand vous appuyez sur `q` ; Claude Code garde son historique habituel des deux sessions.
+
+**L'installer :**
+
+```sh
 go install .
 ```
 

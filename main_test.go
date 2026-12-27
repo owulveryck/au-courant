@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/owulveryck/au-courant/core"
+	ts "github.com/owulveryck/au-courant/tuplespace"
 )
 
 type fixed []core.Subject
@@ -137,7 +139,7 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 
 	// An unread decision holds the next edit back once.
 	c, s = a.event("PostToolUse", decide, map[string]any{"sujet": "auth", "decision": "le jeton est un JWT"})
-	want(t, "a decides", c, s, 0)
+	want(t, "a decides", c, s, 0, "référence")
 	c, s = b.event("PreToolUse", "Edit", edit(db, "auth/login.go"))
 	want(t, "b must read it", c, s, 2, "DÉCISION", "JWT")
 	c, s = b.event("PreToolUse", "Edit", edit(db, "auth/login.go"))
@@ -150,6 +152,91 @@ func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	want(t, "c starts", c, s, 0, "JWT", "page de connexion")
 	if strings.Contains(s, "raccourcir") {
 		t.Fatalf("the intention of a is still there: %q", s)
+	}
+}
+
+// What no longer holds is not passed on as if it did.
+func TestStaleInformation(t *testing.T) {
+	t.Parallel()
+	da, db := worktrees(t)
+	w, err := openWorkspace(t.Context(), da)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decide := func(who actor, text string, replaces ...any) (int, string) {
+		return who.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": text, "remplace": replaces})
+	}
+	named := regexp.MustCompile(`référence ([0-9a-f]{6})`)
+	absent := func(step, said, word string) {
+		t.Helper()
+		if strings.Contains(said, word) {
+			t.Fatalf("%s: %q in %q", step, word, said)
+		}
+	}
+	a, b := actor{t, "session-a", da}, actor{t, "session-b", db}
+	c, s := decide(a, "sortie en mars")
+	want(t, "a decides", c, s, 0, "référence")
+	march := named.FindStringSubmatch(s)[1]
+	intent := "mcp__au-courant__" + core.ToolIntent
+	c, s = b.event("PostToolUse", intent, map[string]any{"sujet": "auth", "pourquoi": "planning"})
+	want(t, "b sees the reference", c, s, 0, march, "sortie en mars")
+
+	// b replaces the decision of a: a hears both the new one and the end of its own.
+	c, s = decide(b, "sortie en avril", march)
+	want(t, "b replaces", c, s, 0, "référence")
+	absent("nothing else holds", s, "Restent en vigueur")
+	april := named.FindStringSubmatch(s)[1]
+	c, s = a.event("PreToolUse", "Edit", edit(da, "README.md"))
+	want(t, "a must read it", c, s, 2, "sortie en avril", march+" ne vaut plus")
+
+	// A newcomer only hears what holds.
+	c, s = actor{t, "session-c", db}.event("SessionStart", "", nil)
+	want(t, "c starts", c, s, 0, "sortie en avril")
+	absent("c starts", s, "mars")
+	c, s = actor{t, "session-d", db}.event("PostToolUse", intent, map[string]any{"sujet": "auth", "pourquoi": "affiche"})
+	want(t, "d joins", c, s, 0, "sortie en avril")
+	absent("d joins", s, march)
+
+	// A wrong reference does not lose the decision.
+	c, s = decide(a, "sortie à Lille", march, "ffffff")
+	want(t, "a mistakes", c, s, 0, "référence", march, "ffffff", "Restent en vigueur", "sortie en avril")
+	for _, bad := range []any{"mars", []any{3.0}} {
+		if c, s := a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": "x", "remplace": bad}); c != 1 || s == "" {
+			t.Errorf("%v: %d %q", bad, c, s)
+		}
+	}
+	c, s = decide(a, "sortie à Lyon", april)
+	want(t, "only april goes", c, s, 0, "sortie à Lille")
+	absent("only april goes", s, "avril")
+
+	// A session that crashed three days ago is shown as such, until it is back.
+	old := time.Now().Add(-73 * time.Hour).UTC().Format(time.RFC3339)
+	if err := w.core.Space.Out(t.Context(), ts.Tuple{"intention", "ghost", "", "auth", "tout refaire", old}); err != nil {
+		t.Fatal(err)
+	}
+	c, s = actor{t, "session-e", db}.event("SessionStart", "", nil)
+	want(t, "a ghost", c, s, 0, "ghost, inactive depuis 3 jours", "planning")
+	c, s = actor{t, "ghost", da}.event("PostToolUse", "Bash", nil)
+	want(t, "it is back", c, s, 0, "sortie à Lille")
+	c, s = actor{t, "session-f", db}.event("SessionStart", "", nil)
+	want(t, "no longer a ghost", c, s, 0, "tout refaire")
+	absent("no longer a ghost", s, "inactive")
+
+	// Signs of life go away with the session, and are not repeated at each event.
+	signs := func() int {
+		found, _, err := w.core.Space.Since(t.Context(), ts.Pattern{"présence", "ghost", ts.String}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(found)
+	}
+	actor{t, "ghost", da}.event("PostToolUse", "Bash", nil)
+	if n := signs(); n != 1 {
+		t.Fatalf("%d signs of life", n)
+	}
+	actor{t, "ghost", da}.event("SessionEnd", "", nil)
+	if n := signs(); n != 0 {
+		t.Fatalf("%d signs of life after the end", n)
 	}
 }
 
@@ -251,7 +338,7 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	c, s = stop(a, true)
 	want(t, "but only once", c, s, 0)
 	c, s = a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "lancement", "decision": "le lancement est en mars"})
-	want(t, "alice tells", c, s, 0)
+	want(t, "alice tells", c, s, 0, "référence")
 
 	c, s = b.event("PreToolUse", "Write", edit(dir, "planning.md"))
 	want(t, "bob must read before writing", c, s, 2, "le lancement est en mars")
@@ -280,7 +367,7 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	// A decision made during a long answer is read before it ends, and the
 	// reminder comes in the same stop.
 	c, s = a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "lancement", "decision": "finalement en avril"})
-	want(t, "alice changes the date", c, s, 0)
+	want(t, "alice changes the date", c, s, 0, "Restent en vigueur", "le lancement est en mars")
 	c, s = answered(e, "C'est tranché pour le lancement.")
 	want(t, "one stop for both", c, s, 2, "finalement en avril", "semble établir")
 	c, s = answered(e, "C'est tranché pour le lancement.")

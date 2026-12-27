@@ -102,6 +102,11 @@ func handle(ctx context.Context, in hookInput) (string, error) {
 		subject = w.subjectOf(file, subjects)
 	}
 
+	if in.Event != "SessionEnd" {
+		if err := w.core.Alive(ctx, s); err != nil {
+			return "", err
+		}
+	}
 	switch in.Event {
 	case "SessionStart":
 		return w.core.Start(ctx, s)

@@ -10,7 +10,7 @@ With a `publish(...)` command and an instruction in the prompt, three things var
 
 ## What is taken away from the LLM
 
-**The form.** The agent fills in a form with two fields. The subject comes from a closed list, and an invalid declaration is rejected with the reason. Session, branch and time are added by code: the agent can neither forget them nor get its identity wrong.
+**The form.** The agent fills in a short form. The subject comes from a closed list, and an invalid declaration is rejected with the reason. Session, branch and time are added by code: the agent can neither forget them nor get its identity wrong.
 
 **The moment.** Hooks fire at each message, each edit and the end of each answer. The agent does not have to think about it.
 
@@ -43,6 +43,14 @@ At each call, the classifier chooses from a list, or answers "none". It never cr
 
 So the judgement takes place only once, on the way in. After that, you can always say why a session was warned: it was talking about that subject.
 
+## What no longer holds
+
+Outdated information passed on with confidence is worse than none. Two cases are dealt with.
+
+**A decision that replaces another.** The form asks each time which decisions are cancelled, by their reference. Code checks that they still hold, then only passes on the new one. Judging that one cancels the other is left to the agent: that is meaning. To help, the hook shows it, after the announcement, what still holds on the subject.
+
+**A session that no longer answers.** After a crash, its intention stays. The others see it marked "inactive depuis 3 jours" (idle for 3 days). Nothing is erased: the person may only be away.
+
 ## Holding back is not locking
 
 An edit is held back in two cases: the file depends on a subject for which the agent has not said what it is doing, or it has not read a recent decision. In both cases, it gets going again **by itself**, at the next action. No session waits for another. With one branch per session, a lock would be useless: nobody overwrites anybody.
@@ -55,6 +63,7 @@ An edit is held back in two cases: the file depends on a subject for which the a
 - **Each message waits for the classifier**, about 2 seconds with the one provided, and so does the end of the answer.
 - **Two sessions can decide** opposite things at the same time. Each will see it afterwards, neither will have avoided it.
 - **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported.
-- **After a crash, the intention stays** in the space, since `SessionEnd` did not happen.
+- **After a crash, the intention stays**, reported as idle after 30 minutes. A session busy with a very long command is reported in the same way.
+- **A decision does not expire by itself.** If nobody announces that it no longer holds, it is still passed on, with its date.
 - **A tuple is text read by an agent.** It is presented as information, not as an instruction, which reduces the risk of manipulation without removing it.
 - **If `au-courant` breaks down**, work goes on without coordination.

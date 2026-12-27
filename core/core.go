@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	ts "github.com/owulveryck/au-courant/tuplespace"
 )
@@ -45,7 +46,7 @@ func (c *Core) Start(ctx context.Context, s Session) (string, error) {
 		say += fmt.Sprintf("\nUn fichier qui dépend d'un sujet s'édite après une déclaration avec %s.", ToolIntent)
 	}
 	others = slices.DeleteFunc(others, func(t ts.Tuple) bool { return t[fKind] != intention && t[fKind] != decision })
-	if d := describe(others); d != "" {
+	if d := describe(others, lastSigns(ctx, c.Space)); d != "" {
 		say += "\nCe qu'elles ont déclaré. " + quoted + "\n" + d
 	}
 	return say, nil
@@ -98,13 +99,13 @@ func (c *Core) Finish(ctx context.Context, s Session, answer string) (notice str
 	}
 	var hold []string
 	if slices.ContainsFunc(news, func(t ts.Tuple) bool { return t[fKind] == decision }) {
-		hold = append(hold, tell(news, joined)+"\nSi cela change ta réponse, corrige-la. Sinon, ne la répète pas.")
+		hold = append(hold, c.tell(ctx, news, joined)+"\nSi cela change ta réponse, corrige-la. Sinon, ne la répète pas.")
 	} else if len(news) > 0 {
 		// Not worth holding the model back: it is told at the next message.
 		if st, err = c.Memory.Load(s.ID); err != nil {
 			return "", err
 		}
-		st.Pending = tell(news, joined)
+		st.Pending = c.tell(ctx, news, joined)
 		if err := c.Memory.Save(s.ID, st); err != nil {
 			return "", err
 		}
@@ -182,10 +183,10 @@ func (c *Core) BeforeEdit(ctx context.Context, s Session, subject string) (strin
 		return "", err
 	}
 	if slices.ContainsFunc(news, func(t ts.Tuple) bool { return t[fKind] == decision }) {
-		return "", Refusal("Édition en attente : une décision vient d'être publiée sur tes sujets. " + quoted + "\n" + describe(news) +
+		return "", Refusal("Édition en attente : une décision vient d'être publiée sur tes sujets. " + quoted + "\n" + describe(news, lastSigns(ctx, c.Space)) +
 			"\nSi ton édition reste valable, refais-la telle quelle. Sinon, adapte-la.")
 	}
-	return fresh(news), nil
+	return c.tell(ctx, news, false), nil
 }
 
 // Edited records a fact: a file that depends on subject has changed.
@@ -211,7 +212,7 @@ func (c *Core) Declare(ctx context.Context, s Session, tool string, args map[str
 	if err != nil {
 		return "", err
 	}
-	subject, text, err := f.Parse(args, subjects)
+	subject, text, replaces, err := f.Parse(args, subjects)
 	if err != nil {
 		return "", err
 	}
@@ -219,20 +220,82 @@ func (c *Core) Declare(ctx context.Context, s Session, tool string, args map[str
 	if err != nil {
 		return "", err
 	}
-	if err := s.publish(ctx, c.Space, f.kind, subject, text); err != nil {
+	if f.kind != decision {
+		return say, s.publish(ctx, c.Space, f.kind, subject, text)
+	}
+	published, err := c.decide(ctx, s, subject, text, replaces)
+	if say != "" {
+		say += "\n"
+	}
+	say += published
+	if err != nil {
+		return say, err
+	}
+	st, err := c.Memory.Load(s.ID)
+	if err != nil {
+		return say, err
+	}
+	st.Announced = true
+	return say, c.Memory.Save(s.ID, st)
+}
+
+// decide publishes a decision, then withdraws those it replaces. It is told
+// what still holds on the subject, in case it has forgotten one: a reference
+// that is unknown, or already replaced, does not lose the decision.
+func (c *Core) decide(ctx context.Context, s Session, subject, text string, replaces []string) (string, error) {
+	about := func() (map[string]ts.Tuple, []ts.Tuple, error) {
+		all, _, err := c.Space.Since(ctx, ts.Pattern{ts.String, ts.String, ts.String, subject, ts.String, ts.String}, "")
+		held := slices.DeleteFunc(inForce(all), func(t ts.Tuple) bool { return t[fKind] != decision })
+		byRef := map[string]ts.Tuple{}
+		for _, t := range held {
+			byRef[ref(t)] = t
+		}
+		return byRef, held, err
+	}
+	before, _, err := about()
+	if err != nil {
 		return "", err
 	}
-	if f.kind == decision {
-		st, err := c.Memory.Load(s.ID)
-		if err != nil {
-			return "", err
+	t := s.tuple(decision, subject, text)
+	if err := c.Space.Out(ctx, t); err != nil {
+		return "", err
+	}
+	mine := ref(t)
+	say := fmt.Sprintf("Décision publiée sous la référence %s.", mine)
+	for _, old := range replaces {
+		if _, ok := before[old]; !ok || old == mine {
+			say += fmt.Sprintf(" %q n'est pas une décision en vigueur sur ce sujet : rien n'a été remplacé à ce titre.", old)
+			continue
 		}
-		st.Announced = true
-		if err := c.Memory.Save(s.ID, st); err != nil {
-			return "", err
+		if err := s.publish(ctx, c.Space, replacement, subject, old+" "+mine); err != nil {
+			return say, err
 		}
 	}
-	return say, nil
+	_, held, err := about()
+	held = slices.DeleteFunc(held, func(t ts.Tuple) bool { return ref(t) == mine })
+	if err != nil || len(held) == 0 {
+		return say, err
+	}
+	return say + " Restent en vigueur sur ce sujet. " + quoted + "\n" + describe(held, nil) +
+		fmt.Sprintf("\nSi ta décision annule l'une d'elles, annonce-la de nouveau, avec dans %q cette référence et %s. Sinon, ne fais rien.", replacesField, mine), nil
+}
+
+// Alive notes that a session is at work, now and then. A session that has said
+// nothing has nothing to keep fresh.
+func (c *Core) Alive(ctx context.Context, s Session) error {
+	const often = 5 * time.Minute
+	st, err := c.Memory.Load(s.ID)
+	if err != nil || time.Since(st.Seen) < often {
+		return err
+	}
+	if known, err := s.subscriptions(ctx, c.Space); err != nil || len(known) == 0 {
+		return err
+	}
+	if err := s.alive(ctx, c.Space); err != nil {
+		return err
+	}
+	st.Seen = time.Now()
+	return c.Memory.Save(s.ID, st)
 }
 
 // Leave ends a session.
@@ -243,7 +306,7 @@ func (c *Core) Leave(ctx context.Context, s Session) error {
 // follow subscribes the session to subjects and tells what is new.
 func (c *Core) follow(ctx context.Context, s Session, subjects []string) (string, error) {
 	news, joined, err := c.gather(ctx, s, subjects)
-	return tell(news, joined), err
+	return c.tell(ctx, news, joined), err
 }
 
 // gather subscribes the session to subjects and returns what it has not been
@@ -270,11 +333,15 @@ func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news [
 	return append(known, news...), true, err
 }
 
-func tell(news []ts.Tuple, joined bool) string {
-	if joined && len(news) > 0 {
-		return "Déjà dit ou fait sur tes sujets. " + quoted + "\n" + describe(news)
+func (c *Core) tell(ctx context.Context, news []ts.Tuple, joined bool) string {
+	if len(news) == 0 {
+		return ""
 	}
-	return fresh(news)
+	title := "Nouveau sur tes sujets depuis ta dernière action. "
+	if joined {
+		title = "Déjà dit ou fait sur tes sujets. "
+	}
+	return title + quoted + "\n" + describe(news, lastSigns(ctx, c.Space))
 }
 
 // unread returns what the session has not been told about its subjects, except
@@ -296,11 +363,4 @@ func (c *Core) unread(ctx context.Context, s Session, but []string) ([]ts.Tuple,
 	return slices.DeleteFunc(news, func(t ts.Tuple) bool {
 		return t[fKind] == subscription || slices.Contains(but, t[fSubject].(string))
 	}), c.Memory.Save(s.ID, st)
-}
-
-func fresh(news []ts.Tuple) string {
-	if len(news) == 0 {
-		return ""
-	}
-	return "Nouveau sur tes sujets depuis ta dernière action. " + quoted + "\n" + describe(news)
 }

@@ -29,10 +29,18 @@ Encouraging, not conclusive: few runs, on a case built for the occasion. [Read t
 
 ## Try it
 
-You need Go, and Claude Code for real sessions.
+**See it live.** Two real Claude Code sessions side by side in tmux, with the classifier and the shared space below:
 
 ```sh
 git clone https://github.com/owulveryck/au-courant && cd au-courant
+make demo
+```
+
+It takes about a minute, and needs Go, tmux, and Claude Code signed in: the calls count towards your usage. What Alice and Bob say is written in advance; what the agents answer is not. Everything runs in a temporary folder, erased when you press `q`; Claude Code keeps its usual history of both sessions.
+
+**Install it:**
+
+```sh
 go install .
 ```
 

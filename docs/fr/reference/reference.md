@@ -12,6 +12,11 @@ Ce que disent et font les sessions a toujours la même forme : `(genre, session,
 | `décision` | L'outil `declare_decision` | La décision ou le fait annoncé | Jamais |
 | `abonnement` | Le code, quand la session parle d'un sujet ou le déclare | Vide | À la fin de la session |
 | `modif` | Le hook, après une édition | Le chemin du fichier | Jamais |
+| `remplacement` | Le code, quand une décision en annule une autre | Les références de l'ancienne et de la nouvelle | Jamais |
+
+Une décision a une **référence** de six caractères, calculée sur son contenu. Une décision remplacée reste dans l'espace, mais n'est plus transmise.
+
+Un **signe de vie** est un tuple `("présence", session, heure)`, écrit au plus toutes les 5 minutes par une session qui suit un sujet, et retiré à sa fin. Au bout de 30 minutes sans rien, ses intentions et abonnements sont présentés comme ceux d'une session « inactive depuis… ».
 
 Un sujet ouvert avec `au-courant subject open` est un tuple `("sujet", nom, description)`. Hors de Git, la branche est vide.
 
@@ -20,9 +25,9 @@ Un sujet ouvert avec `au-courant subject open` est un tuple `("sujet", nom, desc
 | Outil | Champs |
 |---|---|
 | `declare_intent` | `sujet`, `pourquoi` |
-| `declare_decision` | `sujet`, `decision` |
+| `declare_decision` | `sujet`, `decision`, `remplace` |
 
-`sujet` doit être dans la liste du moment. Le texte fait de 1 à 300 caractères ; les retours à la ligne sont remplacés par des espaces. Tout autre champ est refusé.
+`sujet` doit être dans la liste du moment. Le texte fait de 1 à 300 caractères ; les retours à la ligne sont remplacés par des espaces. Tout autre champ est refusé. `remplace` est la liste des références annulées, vide si aucune. Une référence qui n'est pas en vigueur sur ce sujet est signalée à l'agent, et la décision est publiée quand même.
 
 L'outil valide seulement. C'est le hook `PostToolUse` qui publie.
 

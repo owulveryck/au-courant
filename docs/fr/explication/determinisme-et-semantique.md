@@ -10,7 +10,7 @@ Avec une commande `publier(...)` et une consigne dans le prompt, trois choses va
 
 ## Ce qui est retiré au LLM
 
-**La forme.** L'agent remplit un formulaire à deux champs. Le sujet vient d'une liste fermée, et une déclaration invalide est rejetée avec la raison. Session, branche et heure sont ajoutées par le code : l'agent ne peut ni les oublier, ni se tromper d'identité.
+**La forme.** L'agent remplit un court formulaire. Le sujet vient d'une liste fermée, et une déclaration invalide est rejetée avec la raison. Session, branche et heure sont ajoutées par le code : l'agent ne peut ni les oublier, ni se tromper d'identité.
 
 **Le moment.** Les hooks se déclenchent à chaque message, à chaque édition et à la fin de chaque réponse. L'agent n'a pas à y penser.
 
@@ -43,6 +43,14 @@ Les deux erreurs n'ont pas le même prix. S'abonner à tort ajoute un peu de bru
 
 Le jugement a donc lieu une seule fois, à l'entrée. Ensuite, on peut toujours dire pourquoi une session a été prévenue : elle parlait de ce sujet.
 
+## Ce qui ne vaut plus
+
+Une information périmée transmise avec assurance est pire que pas d'information. Deux cas sont traités.
+
+**Une décision qui en remplace une autre.** Le formulaire demande chaque fois quelles décisions sont annulées, par leur référence. Le code vérifie qu'elles sont en vigueur, puis ne transmet plus que la nouvelle. Juger que l'une annule l'autre reste à l'agent : c'est du sens. Pour l'aider, le hook lui montre après l'annonce ce qui vaut encore sur le sujet.
+
+**Une session qui ne répond plus.** Après un crash, son intention reste. Les autres la voient avec la mention « inactive depuis 3 jours ». Rien n'est effacé : la personne est peut-être seulement absente.
+
 ## Retenir n'est pas verrouiller
 
 Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequel l'agent n'a pas dit ce qu'il fait, ou il n'a pas lu une décision récente. Dans les deux cas, il se débloque **tout seul**, à l'action suivante. Aucune session n'en attend une autre. Avec une branche par session, un verrou ne servirait à rien : personne n'écrase personne.
@@ -55,6 +63,7 @@ Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequ
 - **Chaque message attend le classifieur**, environ 2 secondes avec celui qui est fourni, et la fin de la réponse aussi.
 - **Deux sessions peuvent décider en même temps** des choses contraires. Chacune le verra ensuite, aucune ne l'aura évité.
 - **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé.
-- **Après un crash, l'intention reste** dans l'espace, puisque `SessionEnd` n'a pas eu lieu.
+- **Après un crash, l'intention reste**, signalée comme inactive au bout de 30 minutes. Une session occupée par une très longue commande est signalée de la même façon.
+- **Une décision ne se périme pas seule.** Si personne n'annonce qu'elle ne vaut plus, elle est toujours transmise, avec sa date.
 - **Un tuple est du texte lu par un agent.** Il est présenté comme une information et non une consigne, ce qui réduit le risque de manipulation sans l'éliminer.
 - **Si `au-courant` tombe en panne**, le travail continue sans coordination.

@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -21,7 +23,12 @@ const (
 	decision     = "décision"
 	modif        = "modif"
 	subscription = "abonnement"
+	replacement  = "remplacement" // text: the refs of the old and new decisions
 )
+
+// A sign of life is ("présence", session, time). It has its own shape: it says
+// nothing about a subject.
+const presence = "présence"
 
 const (
 	fKind = iota
@@ -39,7 +46,11 @@ var Everything = ts.Pattern{ts.String, ts.String, ts.String, ts.String, ts.Strin
 type Session struct{ ID, Branch string }
 
 func (s Session) publish(ctx context.Context, space ts.Space, kind, subject, text string) error {
-	return space.Out(ctx, ts.Tuple{kind, s.ID, s.Branch, subject, text, time.Now().UTC().Format(time.RFC3339)})
+	return space.Out(ctx, s.tuple(kind, subject, text))
+}
+
+func (s Session) tuple(kind, subject, text string) ts.Tuple {
+	return ts.Tuple{kind, s.ID, s.Branch, subject, text, time.Now().UTC().Format(time.RFC3339)}
 }
 
 // subscriptions returns the subjects a session has declared or talked about.
@@ -58,19 +69,94 @@ func (s Session) subscriptions(ctx context.Context, space ts.Space) ([]string, e
 }
 
 // others returns what other sessions have published after c about subjects, or
-// about any subject if subjects is nil.
+// about any subject if subjects is nil. Decisions that no longer hold are left out.
 func (s Session) others(ctx context.Context, space ts.Space, c ts.Cursor, subjects []string) ([]ts.Tuple, ts.Cursor, error) {
 	all, next, err := space.Since(ctx, Everything, c)
-	return slices.DeleteFunc(all, func(t ts.Tuple) bool {
+	unseen := map[string]bool{} // decisions the session has never been shown
+	for _, t := range all {
+		if t[fKind] == decision && t[fSession] != s.ID {
+			unseen[ref(t)] = true
+		}
+	}
+	return slices.DeleteFunc(inForce(all), func(t ts.Tuple) bool {
+		if t[fKind] == replacement {
+			if old, _ := replaced(t); unseen[old] {
+				return true // no need to hear that it is gone
+			}
+		}
 		return t[fSession] == s.ID || (subjects != nil && !slices.Contains(subjects, t[fSubject].(string)))
 	}), next, err
 }
 
-// leave withdraws the session's intentions and subscriptions. Decisions and
-// modifs remain.
+// ref names a decision in a few characters, for a model to quote.
+func ref(t ts.Tuple) string {
+	sum := sha256.Sum256([]byte(t.String()))
+	return hex.EncodeToString(sum[:3])
+}
+
+func replaced(t ts.Tuple) (old, by string) {
+	old, by, _ = strings.Cut(t[fText].(string), " ")
+	return old, by
+}
+
+// inForce drops the decisions that another one replaces.
+func inForce(tuples []ts.Tuple) []ts.Tuple {
+	gone := map[string]bool{}
+	for _, t := range tuples {
+		if t[fKind] == replacement {
+			old, _ := replaced(t)
+			gone[old] = true
+		}
+	}
+	return slices.DeleteFunc(tuples, func(t ts.Tuple) bool { return t[fKind] == decision && gone[ref(t)] })
+}
+
+// alive records a sign of life.
+func (s Session) alive(ctx context.Context, space ts.Space) error {
+	return space.Out(ctx, ts.Tuple{presence, s.ID, time.Now().UTC().Format(time.RFC3339)})
+}
+
+// lastSigns returns when each session last gave a sign of life. Whatever it
+// published counts as one.
+func lastSigns(ctx context.Context, space ts.Space) map[string]time.Time {
+	last := map[string]time.Time{}
+	note := func(p ts.Pattern, at int) {
+		found, _, _ := space.Since(ctx, p, "") // an extra: never a reason to lose the news
+		for _, t := range found {
+			id := t[fSession].(string)
+			if when, err := time.Parse(time.RFC3339, t[at].(string)); err == nil && when.After(last[id]) {
+				last[id] = when
+			}
+		}
+	}
+	note(ts.Pattern{presence, ts.String, ts.String}, 2)
+	note(Everything, fTime)
+	return last
+}
+
+// idle tells how long a session has been silent, if it is worth telling. It
+// may have crashed, or its person may be away: only the reader can judge.
+func idle(last time.Time) string {
+	d := time.Since(last)
+	switch {
+	case last.IsZero() || d < 30*time.Minute:
+		return ""
+	case d < time.Hour:
+		return fmt.Sprintf(", inactive depuis %d min", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf(", inactive depuis %d h", int(d.Hours()))
+	}
+	return fmt.Sprintf(", inactive depuis %d jours", int(d.Hours()/24))
+}
+
+// leave withdraws the session's intentions, subscriptions and signs of life.
+// Decisions and modifs remain.
 func (s Session) leave(ctx context.Context, space ts.Space) error {
-	for _, kind := range []string{intention, subscription} {
-		p := ts.Pattern{kind, s.ID, ts.String, ts.String, ts.String, ts.String}
+	for _, p := range []ts.Pattern{
+		{intention, s.ID, ts.String, ts.String, ts.String, ts.String},
+		{subscription, s.ID, ts.String, ts.String, ts.String, ts.String},
+		{presence, s.ID, ts.String},
+	} {
 		mine, _, err := space.Since(ctx, p, "")
 		if err != nil {
 			return err
@@ -86,7 +172,7 @@ func (s Session) leave(ctx context.Context, space ts.Space) error {
 
 // describe renders tuples for a model. Text written by others is quoted, and
 // repeated modifs of a file are told once.
-func describe(tuples []ts.Tuple) string {
+func describe(tuples []ts.Tuple, last map[string]time.Time) string {
 	const limit = 40
 	var lines []string
 	seen := map[string]bool{}
@@ -95,16 +181,20 @@ func describe(tuples []ts.Tuple) string {
 		if t[fBranch] != "" {
 			who += fmt.Sprintf(" (branche %s)", t[fBranch])
 		}
+		silent := idle(last[t[fSession].(string)])
 		var line string
 		switch t[fKind] {
 		case intention:
-			line = fmt.Sprintf("- %s : intention de %s : %q", t[fSubject], who, t[fText])
+			line = fmt.Sprintf("- %s : intention de %s%s : %q", t[fSubject], who, silent, t[fText])
 		case decision:
-			line = fmt.Sprintf("- %s : DÉCISION de %s, le %.10s : %q", t[fSubject], who, t[fTime], t[fText])
+			line = fmt.Sprintf("- %s : DÉCISION %s de %s, le %.10s : %q", t[fSubject], ref(t), who, t[fTime], t[fText])
 		case modif:
 			line = fmt.Sprintf("- %s : %s a modifié %s", t[fSubject], who, t[fText])
 		case subscription:
-			line = fmt.Sprintf("- %s : %s travaille aussi dessus", t[fSubject], who)
+			line = fmt.Sprintf("- %s : %s travaille aussi dessus%s", t[fSubject], who, silent)
+		case replacement:
+			old, by := replaced(t)
+			line = fmt.Sprintf("- %s : la décision %s ne vaut plus, %s la remplace", t[fSubject], old, by)
 		default:
 			continue
 		}

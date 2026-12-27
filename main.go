@@ -26,7 +26,7 @@ const usage = `au-courant : ce que font les sessions d'agents, dans un espace de
   au-courant eval DOSSIER          mesure le classifieur sur des échanges annotés
 
 Un tuple : (genre, session, branche, sujet, texte, heure)
-Genres : intention, décision, modif, abonnement
+Genres : intention, décision, modif, abonnement, remplacement
 
 AUCOURANT_SUBJECTS    commande qui fournit d'autres sujets
 AUCOURANT_CLASSIFIER  « claude », ou une commande

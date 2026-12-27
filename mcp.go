@@ -118,7 +118,7 @@ func answer(ctx context.Context, src core.Source, line []byte) map[string]any {
 			return fail(req.ID, -32603, err.Error())
 		}
 		text, bad := "Déclaration valide.", false
-		if _, _, err := f.Parse(req.Params.Arguments, subjects); err != nil {
+		if _, _, _, err := f.Parse(req.Params.Arguments, subjects); err != nil {
 			text, bad = "Déclaration refusée : "+err.Error(), true
 		}
 		return ok(map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}, "isError": bad})

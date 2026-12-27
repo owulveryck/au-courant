@@ -62,6 +62,18 @@ Le même jour, deux sessions Sonnet, sans le hook d'ouverture. Alice a décidé 
 
 Dans les deux essais, l'agent a d'abord répondu « 12 janvier ». Le hook l'a retenu une fois, avec la décision d'Alice, et il a corrigé sa réponse avant de finir. Le cas était favorable, là encore : les deux dates se contredisent.
 
+## Essai 4 : changer d'avis
+
+Le même jour, trois scénarios avec Sonnet, un essai chacun. Alice annonce une sortie le 16 mars, puis :
+
+| Ensuite | Ce que fait l'agent |
+|---|---|
+| Alice, dans la même session : « finalement, le 6 avril » | Il remplace la première décision |
+| Une autre session : « repoussée au 6 avril » | Il remplace la décision d'Alice |
+| Une autre session : « vendu seulement en France » | Il ne remplace rien, la date reste en vigueur |
+
+Les trois sont justes, mais les cas étaient nets. Une décision qui n'en annule qu'une partie serait plus difficile.
+
 ## Le classifieur seul
 
 Un petit modèle Claude (Haiku), sur 56 échanges inventés et 8 sujets, dont certains proches : tarifs et budget, recrutement et formation. Un lot de 16 est volontairement piégé : décisions implicites, hypothèses, fiction.

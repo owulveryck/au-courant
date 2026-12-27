@@ -62,6 +62,18 @@ The same day, two Sonnet sessions, without the opening hook. Alice has decided o
 
 In both runs, the agent first answered "12 January". The hook held it back once, with Alice's decision, and it corrected its answer before ending. Here again the case was favourable: the two dates contradict each other.
 
+## Trial 4: changing one's mind
+
+The same day, three scenarios with Sonnet, one run each, in French. Alice announces a release on 16 March, then:
+
+| Next | What the agent does |
+|---|---|
+| Alice, in the same session: "in the end, 6 April" | It replaces the first decision |
+| Another session: "postponed to 6 April" | It replaces Alice's decision |
+| Another session: "sold only in France" | It replaces nothing, the date still holds |
+
+All three are right, but the cases were clear-cut. A decision that only cancels part of another would be harder.
+
 ## The classifier alone
 
 A small Claude model (Haiku), on 56 invented exchanges and 8 subjects, some of them close: prices and budget, hiring and training. A batch of 16 is deliberately tricky: implicit decisions, hypotheses, fiction.

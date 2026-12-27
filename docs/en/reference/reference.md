@@ -12,6 +12,11 @@ What sessions say and do always has the same shape: `(kind, session, branch, sub
 | `décision` | The `declare_decision` tool | The decision or fact being announced | Never |
 | `abonnement` (subscription) | Code, when the session talks about a subject or declares it | Empty | When the session ends |
 | `modif` | The hook, after an edit | The path of the file | Never |
+| `remplacement` (replacement) | Code, when a decision cancels another | The references of the old one and the new one | Never |
+
+A decision has a six-character **reference**, computed from its content. A decision that has been replaced stays in the space, but is no longer passed on.
+
+A **sign of life** is a tuple `("présence", session, time)`, written at most every 5 minutes by a session that follows a subject, and withdrawn when it ends. After 30 minutes without any, its intentions and subscriptions are shown as those of a session "inactive depuis…" (idle for…).
 
 A subject opened with `au-courant subject open` is a tuple `("sujet", name, description)`. Outside Git, the branch is empty.
 
@@ -20,9 +25,9 @@ A subject opened with `au-courant subject open` is a tuple `("sujet", name, desc
 | Tool | Fields |
 |---|---|
 | `declare_intent` | `sujet` (subject), `pourquoi` (why) |
-| `declare_decision` | `sujet`, `decision` |
+| `declare_decision` | `sujet`, `decision`, `remplace` (replaces) |
 
-`sujet` must be in the current list. The text is 1 to 300 characters long; line breaks are replaced by spaces. Any other field is refused.
+`sujet` must be in the current list. The text is 1 to 300 characters long; line breaks are replaced by spaces. Any other field is refused. `remplace` is the list of the references being cancelled, empty if none. A reference that does not hold on this subject is reported to the agent, and the decision is published all the same.
 
 The tool only validates. The `PostToolUse` hook does the publishing.
 

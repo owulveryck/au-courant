@@ -11,6 +11,8 @@ const (
 	ToolIntent   = "declare_intent"
 	ToolDecision = "declare_decision"
 	maxText      = 300
+
+	replacesField = "remplace" // only for a decision
 )
 
 // Form is a tool whose only job is to constrain what the model may say.
@@ -28,20 +30,37 @@ var Forms = map[string]Form{
 		"La décision ou le fait, en une phrase compréhensible sans connaître ta conversation. Rien de confidentiel ni de personnel qui ne soit pas nécessaire."},
 }
 
-// Parse checks the arguments of a form and returns the subject and the text.
-func (f Form) Parse(args map[string]any, subjects []Subject) (subject, text string, err error) {
+// Parse checks the arguments of a form and returns the subject, the text, and
+// the references of the decisions it replaces. Whether they hold is for the
+// core to say.
+func (f Form) Parse(args map[string]any, subjects []Subject) (subject, text string, replaces []string, err error) {
 	for k := range args {
-		if k != "sujet" && k != f.field {
-			return "", "", fmt.Errorf("champ inconnu %q", k)
+		if k != "sujet" && k != f.field && (k != replacesField || f.kind != decision) {
+			return "", "", nil, fmt.Errorf("champ inconnu %q", k)
 		}
 	}
 	subject, _ = args["sujet"].(string)
 	if names := Names(subjects); !slices.Contains(names, subject) {
-		return "", "", fmt.Errorf("sujet %q inconnu ; sujets possibles : %s", subject, strings.Join(names, ", "))
+		return "", "", nil, fmt.Errorf("sujet %q inconnu ; sujets possibles : %s", subject, strings.Join(names, ", "))
 	}
 	text, _ = args[f.field].(string)
-	text, err = clean(f.field, text, maxText)
-	return subject, text, err
+	if text, err = clean(f.field, text, maxText); err != nil {
+		return "", "", nil, err
+	}
+	if list := args[replacesField]; list != nil {
+		refs, ok := list.([]any)
+		for _, r := range refs {
+			name, isText := r.(string)
+			ok = ok && isText
+			if !slices.Contains(replaces, name) {
+				replaces = append(replaces, name)
+			}
+		}
+		if !ok {
+			return "", "", nil, fmt.Errorf("%q doit être une liste de références, vide si rien n'est remplacé", replacesField)
+		}
+	}
+	return subject, text, replaces, nil
 }
 
 // Schema is the JSON Schema of the form. The list of subjects is closed.
@@ -52,13 +71,20 @@ func (f Form) Schema(subjects []Subject) map[string]any {
 			about = append(about, s.Name+" : "+s.Description)
 		}
 	}
+	fields := map[string]any{
+		"sujet": map[string]any{"type": "string", "enum": Names(subjects), "description": strings.Join(about, "\n")},
+		f.field: map[string]any{"type": "string", "minLength": 1, "maxLength": maxText, "description": f.hint},
+	}
+	required := []string{"sujet", f.field}
+	if f.kind == decision { // required, so that the question is always asked
+		fields[replacesField] = map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+			"description": "Références des décisions que celle-ci annule ou modifie, telles qu'elles t'ont été montrées (exemple : 3fa9c1). Liste vide si aucune."}
+		required = append(required, replacesField)
+	}
 	return map[string]any{
-		"type": "object",
-		"properties": map[string]any{
-			"sujet": map[string]any{"type": "string", "enum": Names(subjects), "description": strings.Join(about, "\n")},
-			f.field: map[string]any{"type": "string", "minLength": 1, "maxLength": maxText, "description": f.hint},
-		},
-		"required":             []string{"sujet", f.field},
+		"type":                 "object",
+		"properties":           fields,
+		"required":             required,
 		"additionalProperties": false,
 	}
 }
