@@ -8,7 +8,7 @@ Vos agents IA travaillent chacun dans leur bulle. Ce qu'une session décide, les
 
 ![Animation. Alice parle d'authentification ; le classifieur choisit ce sujet dans une liste fermée et le code l'inscrit dans l'espace de tuples. Bob parle du même sujet, et son agent écrit un message d'accueil qui demande un mot de passe. Alice décide : compte GitHub, pas de mot de passe. Le classifieur répond « impact : oui », l'agent d'Alice remplit un formulaire dont le sujet vient de la même liste, et le code publie la décision. Au message suivant de Bob, un hook la transmet à son agent, qui corrige le message d'accueil.](docs/assets/conversation.fr.svg)
 
-*Scène inventée : l'authentification n'existe pas encore dans au-courant.*
+*Scène inventée : l'authentification n'existe pas encore dans au-courant. Pour la voir jouée par de vrais agents : [vidéo de Claude Code et GitHub Copilot côte à côte](docs/assets/demo-claude-copilot.fr.webm) (50 s, sans son).*
 
 - **Rien à retenir.** Des hooks écoutent et préviennent, à chaque message et à chaque action.
 - **Pas de bruit.** Une session n'entend parler que des sujets sur lesquels elle travaille.
@@ -39,6 +39,8 @@ make demo DEMO_LANG=fr
 Il faut environ une minute, et Go, tmux et Claude Code connecté : les appels comptent dans votre usage. Claude Code demande d'abord s'il peut faire confiance au dossier temporaire : choisissez *Yes* dans le panneau d'Alice. La démo tape ensuite ce que disent Alice et Bob ; ce que répondent les agents n'est pas écrit d'avance. Vous pouvez ensuite continuer vous-même avec l'un ou l'autre.
 
 `Ctrl-q` quitte et efface le dossier. Claude Code garde son historique habituel des deux sessions, et se souvient que le dossier était de confiance. `make demo-auto` fait la même chose sans l'interface : rien à accepter, et tous les hooks affichés.
+
+**Deux agents de marques différentes.** `make demo-mixte` place Alice dans Claude Code et Bob dans [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), sur le même espace. Chacun demande s'il peut faire confiance au dossier ; les appels de Bob comptent dans votre abonnement Copilot. [Voir la vidéo](docs/assets/demo-claude-copilot.fr.webm).
 
 **L'installer :**
 

@@ -72,6 +72,16 @@ au-courant ls
 
 Un `abonnement` doit apparaître.
 
+## Avec GitHub Copilot CLI
+
+Copilot CLI lit lui-même `.claude/settings.json` et `.mcp.json`, une fois le dossier déclaré de confiance : la même installation sert aux deux agents, qui partagent alors le même espace. `au-courant hook` reconnaît tout seul lequel l'appelle. Essayé avec la version 1.0.129.
+
+- **Le classifieur** : Copilot ignore le bloc `env` de ce fichier. Définissez `AUCOURANT_CLASSIFIER` dans votre shell. La valeur `claude` demande que Claude Code soit installé et connecté ; sinon, donnez [votre propre commande](brancher-un-adaptateur.md#un-classifieur).
+- **L'autorisation** : lancez `copilot --allow-tool au-courant` pour que l'agent annonce sans demander à chaque fois.
+- **En fin de réponse**, le message du hook apparaît dans la conversation comme si vous l'aviez tapé, précédé de `[au-courant]`.
+
+N'ajoutez pas les mêmes hooks dans `.github/hooks/` : ils seraient lancés deux fois.
+
 ## Ce qui part vers le classifieur
 
 À chaque message, le texte que vous écrivez, puis la réponse de l'agent, sont envoyés au classifieur (4 000 caractères au plus pour chacun). Avec `claude`, ils vont au même fournisseur que la session. Avec un programme externe, c'est à vous de savoir où il les envoie. Dans l'espace, seuls entrent le sujet et les phrases déclarées.

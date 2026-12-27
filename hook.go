@@ -24,12 +24,14 @@ type hookInput struct {
 	ToolInput map[string]any `json:"tool_input"`
 	Answer    string         `json:"last_assistant_message"`
 	Again     bool           `json:"stop_hook_active"`
+
+	Transcript string `json:"transcript_path"`
 }
 
 // A classifier that takes longer is given up, and the work goes on.
 const patience = 12 * time.Second
 
-// runHook handles one Claude Code event. Exit code 2 holds the model back and
+// runHook handles one event of Claude Code, or of Copilot. Exit code 2 holds the model back and
 // tells it why; 1 reports a failure of au-courant itself, which never stops the work.
 func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int {
 	if os.Getenv(command.NestedEnv) != "" {
@@ -42,11 +44,21 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 	if err == nil && in.SessionID == "" {
 		err = errors.New("session_id absent")
 	}
+	copilot := fromCopilot()
+	if copilot && !in.adapt() {
+		return 0
+	}
 	var say string
 	if err == nil {
 		say, err = handle(ctx, in)
 	}
 	var no core.Refusal
+	if copilot {
+		if errors.As(err, &no) {
+			return replyCopilot(in.Event, no.Error(), true, nil, stdout, stderr)
+		}
+		return replyCopilot(in.Event, say, false, err, stdout, stderr)
+	}
 	switch {
 	case errors.As(err, &no):
 		fmt.Fprintln(stderr, no)

@@ -72,6 +72,16 @@ au-courant ls
 
 An `abonnement` (subscription) should appear.
 
+## With GitHub Copilot CLI
+
+Copilot CLI reads `.claude/settings.json` and `.mcp.json` itself, once the folder is trusted: the same installation serves both agents, which then share the same space. `au-courant hook` finds out by itself which one is calling. Tried with version 1.0.129.
+
+- **The classifier**: Copilot ignores the `env` block of this file. Set `AUCOURANT_CLASSIFIER` in your shell. The value `claude` requires Claude Code to be installed and signed in; otherwise, give [your own command](plug-in-an-adapter.md#a-classifier).
+- **Permission**: run `copilot --allow-tool au-courant` for the agent to announce without asking each time.
+- **At the end of an answer**, the hook's message appears in the conversation as if you had typed it, preceded by `[au-courant]`.
+
+Do not add the same hooks to `.github/hooks/`: they would run twice.
+
 ## What goes to the classifier
 
 At each message, the text you write, then the agent's answer, are sent to the classifier (4,000 characters at most for each). With `claude`, they go to the same provider as the session. With an external program, it is up to you to know where it sends them. Only the subject and the declared sentences enter the space.

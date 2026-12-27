@@ -407,6 +407,92 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	want(t, "a classifier's own hooks do nothing", c, s, 0)
 }
 
+// Alice is in Claude Code, Bob in Copilot, on the same space. It uses the
+// environment, so it cannot run in parallel.
+func TestCopilotSharesTheSpace(t *testing.T) {
+	da, db := worktrees(t)
+	a := actor{t, "alice", da}
+	a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "auth", "decision": "compte GitHub"})
+
+	transcript := filepath.Join(t.TempDir(), "events.jsonl")
+	lines := `{"type":"assistant.message","data":{"content":"ancien"}}
+{"type":"user.message","data":{"content":"oui"}}
+{"type":"assistant.message","data":{"content":"Je regarde.","toolRequests":[]}}
+`
+	classifier := filepath.Join(t.TempDir(), "classer.sh")
+	for name, text := range map[string]string{transcript: lines, classifier: `#!/bin/sh
+in=$(cat)
+case "${in%%subjects*}" in *ancien*) exit 3;; *"de auth, tranch"*) echo '{"subjects":["auth"],"impact":true}';; *) echo '{"subjects":[]}';; esac
+`} {
+		if err := os.WriteFile(name, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("AUCOURANT_CLASSIFIER", classifier)
+	t.Setenv("COPILOT_PROJECT_DIR", db)
+	bob := func(event map[string]any) map[string]any {
+		t.Helper()
+		event["session_id"], event["cwd"] = "bob", db
+		in, _ := json.Marshal(event)
+		var out, errs bytes.Buffer
+		if code := runHook(t.Context(), bytes.NewReader(in), &out, &errs); code != 0 {
+			t.Fatalf("%v: code %d, %s", event, code, errs.String())
+		}
+		said := map[string]any{}
+		if out.Len() > 0 {
+			if err := json.Unmarshal(out.Bytes(), &said); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return said
+	}
+	has := func(said map[string]any, field, word string) {
+		t.Helper()
+		if text, _ := said[field].(string); !strings.Contains(text, word) {
+			t.Fatalf("%q not in %s of %v", word, field, said)
+		}
+	}
+	file := map[string]any{"path": filepath.Join(db, "auth", "x.go")}
+	said := bob(map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": file})
+	has(said, "permissionDecision", "deny")
+	has(said, "permissionDecisionReason", core.ToolIntent)
+
+	// "yes" says nothing: the end of the answer, read in the transcript, does.
+	if said = bob(map[string]any{"hook_event_name": "UserPromptSubmit", "prompt": "oui"}); len(said) != 0 {
+		t.Fatal(said)
+	}
+	go func() { // Copilot writes the end a little late
+		time.Sleep(100 * time.Millisecond)
+		f, err := os.OpenFile(transcript, os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			f.WriteString(`{"type":"assistant.message","data":{"content":"Je parle de auth, tranché."}}` + "\n" + `{"type":"hook.start","data":{"hookType":"agentStop"}}` + "\n")
+			f.Close()
+		}
+	}()
+	said = bob(map[string]any{"hook_event_name": "Stop", "transcript_path": transcript})
+	has(said, "decision", "block")
+	has(said, "reason", "compte GitHub")
+	if again := bob(map[string]any{"hook_event_name": "UserPromptSubmit", "prompt": said["reason"]}); len(again) != 0 {
+		t.Fatal("the hook answers itself: ", again)
+	}
+
+	bob(map[string]any{"hook_event_name": "PostToolUse", "tool_name": "au-courant-" + core.ToolIntent, "tool_input": map[string]any{"sujet": "auth", "pourquoi": "accueil"}})
+	if said = bob(map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": file}); len(said) != 0 {
+		t.Fatal(said)
+	}
+	bob(map[string]any{"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": file})
+	t.Setenv("COPILOT_PROJECT_DIR", "")
+	c, s := a.event("UserPromptSubmit", "", nil)
+	want(t, "alice hears bob", c, s, 0, "accueil", "auth/x.go")
+
+	// Out of order, au-courant must not forbid the edit.
+	t.Setenv("COPILOT_PROJECT_DIR", db)
+	t.Setenv("AUCOURANT_SPACE", t.TempDir())
+	if said = bob(map[string]any{"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": file}); len(said) != 0 {
+		t.Fatal(said)
+	}
+}
+
 func TestSubjectsOpenAndClose(t *testing.T) {
 	t.Parallel()
 	da, _ := worktrees(t)

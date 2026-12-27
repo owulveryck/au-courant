@@ -3,6 +3,7 @@
 // and Bob say is written in advance. Everything happens in a temporary folder.
 //
 // The sessions are those anyone would open, and their lines are typed for them.
+// With DEMO_BOB=copilot, Bob uses GitHub Copilot CLI: same folder, same hooks.
 // With DEMO_AUTO=1, they have no interface and need nobody: this program shows
 // what they say, and what the hooks tell them.
 package main
@@ -61,7 +62,7 @@ var scenes = map[string]scene{
 		},
 		classifier: "CLASSIFIER", list: "picks from a closed list", space: "TUPLE SPACE", yes: "yes", no: "no",
 		form: "form", end: "The end.", quit: "Ctrl-q: quit",
-		hook: "LAST HOOK", asks: "Claude Code is asking something in the pane of %s: answer it, and the demo goes on.", wait: "Waiting for Alice's session...", trust: "If Claude Code asks whether to trust the temporary folder, choose Yes in Alice's pane: down arrow, then Enter.",
+		hook: "LAST HOOK", asks: "A question is waiting in the pane of %s: answer it, and the demo goes on.", wait: "Waiting for Alice's session...", trust: "If Claude Code asks whether to trust the temporary folder, choose Yes in Alice's pane: down arrow, then Enter.",
 	},
 	"fr": {
 		subjects: []core.Subject{
@@ -79,7 +80,7 @@ var scenes = map[string]scene{
 		},
 		classifier: "CLASSIFIEUR", list: "choisit dans une liste fermée", space: "ESPACE DE TUPLES", yes: "oui", no: "non",
 		form: "formulaire", end: "Fin.", quit: "Ctrl-q : quitter",
-		hook: "DERNIER HOOK", asks: "Claude Code pose une question dans le panneau de %s : répondez, et la démo continue.", wait: "En attente de la session d'Alice...", trust: "Si Claude Code demande s'il peut faire confiance au dossier temporaire, choisissez Yes dans le panneau d'Alice : flèche bas, puis Entrée.",
+		hook: "DERNIER HOOK", asks: "Une question attend dans le panneau de %s : répondez, et la démo continue.", wait: "En attente de la session d'Alice...", trust: "Si Claude Code demande s'il peut faire confiance au dossier temporaire, choisissez Yes dans le panneau d'Alice : flèche bas, puis Entrée.",
 	},
 }
 
@@ -94,6 +95,7 @@ var (
 	lang  = os.Getenv("DEMO_LANG")
 	model = os.Getenv("DEMO_MODEL")
 	auto  = os.Getenv("DEMO_AUTO") == "1"
+	mixed = os.Getenv("DEMO_BOB") == "copilot"
 )
 
 func main() {
@@ -139,7 +141,14 @@ func main() {
 
 // stage prepares a temporary folder, opens tmux on it, and cleans up.
 func stage(play scene) (err error) {
-	for _, tool := range []string{"tmux", "claude", "go"} {
+	tools := []string{"tmux", "claude", "go"}
+	if mixed {
+		if auto {
+			return errors.New("DEMO_AUTO=1 only knows Claude Code")
+		}
+		tools = append(tools, "copilot")
+	}
+	for _, tool := range tools {
 		if _, err := exec.LookPath(tool); err != nil {
 			return err
 		}
@@ -152,7 +161,7 @@ func stage(play scene) (err error) {
 	}
 	defer os.RemoveAll(dir)
 	bin, work := filepath.Join(dir, "bin"), filepath.Join(dir, "work")
-	for _, d := range []string{bin, filepath.Join(work, ".claude")} {
+	for _, d := range []string{bin, filepath.Join(work, ".claude"), filepath.Join(work, ".github")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return err
 		}
@@ -181,6 +190,12 @@ func stage(play scene) (err error) {
 			return err
 		}
 		if err := os.WriteFile(filepath.Join(work, name), b, 0o600); err != nil {
+			return err
+		}
+	}
+
+	if mixed {
+		if err := os.WriteFile(filepath.Join(work, ".github", "copilot-instructions.md"), []byte(play.style+"\n"), 0o600); err != nil {
 			return err
 		}
 	}
@@ -239,6 +254,13 @@ func session(play scene, who string, more ...string) *exec.Cmd {
 // open runs Claude Code as anyone would. Bob comes second, so that the
 // temporary folder is only to be trusted once.
 func open(play scene, who string) error {
+	if who == "Bob" && mixed {
+		// No tool but ours: nor the files, nor the memory, nor past sessions.
+		cmd := exec.Command("copilot", "--session-id", os.Getenv("DEMO_ID_Bob"), "--no-auto-update", "--disable-builtin-mcps",
+			"--allow-tool", "au-courant", "--available-tools", "au-courant-"+core.ToolIntent, "au-courant-"+core.ToolDecision)
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		return cmd.Run()
+	}
 	if who == "Bob" {
 		fmt.Println(play.wait + "\n\n" + wrap(play.trust))
 		for len(trace("Alice", "SessionStart")) == 0 {
@@ -281,23 +303,28 @@ func relay() int {
 		Event string `json:"hook_event_name"`
 	}
 	json.Unmarshal(in, &e)
-	record(hooks(), hooked{named(e.ID), e.Event, said(code, out.Bytes(), errs.String()), code == 2})
+	text, held := said(code, out.Bytes(), errs.String())
+	record(hooks(), hooked{named(e.ID), e.Event, text, held})
 	return code
 }
 
-// said is what a hook tells the model, or the person.
-func said(code int, out []byte, errs string) string {
+// said is what a hook tells the model, or the person, and whether it holds the
+// model back. Copilot has fields of its own.
+func said(code int, out []byte, errs string) (string, bool) {
 	if code != 0 {
-		return strings.TrimSpace(named(errs))
+		return strings.TrimSpace(named(errs)), code == 2
 	}
 	var o struct {
-		Person string `json:"systemMessage"`
-		H      struct {
+		Person   string `json:"systemMessage"`
+		Decision string `json:"decision"`
+		Reason   string `json:"reason"`
+		Text     string `json:"additionalContext"`
+		H        struct {
 			Text string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
 	}
 	json.Unmarshal(out, &o)
-	return strings.TrimSpace(named(o.H.Text + o.Person))
+	return strings.TrimSpace(named(o.H.Text + o.Text + o.Reason + o.Person)), o.Decision == "block"
 }
 
 // trace returns the hooks of who for event; empty strings stand for all.
@@ -341,6 +368,9 @@ func direct(play scene) {
 	}
 	panes := map[string]string{"Alice": "0", "Bob": "1"}
 	for _, who := range []string{"Alice", "Bob"} {
+		if who == "Bob" && mixed {
+			continue // Copilot only opens its session at the first message
+		}
 		started := func() bool { return len(trace(who, "SessionStart")) > 0 }
 		if !until(5*time.Second, started) {
 			notice.Store(fmt.Sprintf(play.asks, who))
@@ -530,7 +560,7 @@ func turn(play scene, events *bufio.Reader) error {
 				}
 			}
 		case e.Subtype == "hook_response" && e.Event != "SessionStart":
-			if text := said(e.Exit, []byte(e.Stdout), e.Stderr); text != "" {
+			if text, _ := said(e.Exit, []byte(e.Stdout), e.Stderr); text != "" {
 				fmt.Printf("\n%s%s▸ hook %s%s\n%s%s%s\n", bold, amber, e.Event, reset, amber, wrap(text), reset)
 			}
 		}

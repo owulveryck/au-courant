@@ -8,7 +8,7 @@ Your AI agents each work in their own bubble. What one session decides, the othe
 
 ![Animation. Alice talks about authentication; the classifier picks this subject from a closed list and code records it in the tuple space. Bob talks about the same subject, and Bob's agent writes a welcome message that asks for a password. Alice decides: GitHub account, no password. The classifier answers "impact: yes", Alice's agent fills in a form whose subject comes from the same list, and code publishes the decision. At Bob's next message, a hook passes it to Bob's agent, which corrects the welcome message.](docs/assets/conversation.en.svg)
 
-*A made-up scene: authentication does not exist in au-courant yet.*
+*A made-up scene: authentication does not exist in au-courant yet. To see it played by real agents: [video of Claude Code and GitHub Copilot side by side](docs/assets/demo-claude-copilot.en.webm) (50 s, no sound).*
 
 - **Nothing to remember.** Hooks do the listening and the telling, at every message and every action.
 - **No noise.** A session only hears about the subjects it is working on.
@@ -39,6 +39,8 @@ make demo
 It takes about a minute, and needs Go, tmux, and Claude Code signed in: the calls count towards your usage. Claude Code first asks whether to trust the temporary folder: choose *Yes* in Alice's pane. The demo then types what Alice and Bob say; what the agents answer is not written in advance. Afterwards, carry on with either of them yourself.
 
 `Ctrl-q` quits and erases the folder. Claude Code keeps its usual history of both sessions, and remembers that the folder was trusted. `make demo-auto` does the same without the interface: nothing to accept, and every hook shown.
+
+**Two agents of different makes.** `make demo-mixed` puts Alice in Claude Code and Bob in [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli), on the same space. Each asks whether to trust the folder; Bob's calls count towards your Copilot plan. [Watch the video](docs/assets/demo-claude-copilot.en.webm).
 
 **Install it:**
 
