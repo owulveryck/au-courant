@@ -12,7 +12,6 @@ Chaque membre doit avoir la commande `linda` dans son `PATH` et le droit de pous
 
 ```json
 {
-  "lease": "1h",
   "zones": [
     {"name": "auth", "paths": ["auth/"]},
     {"name": "schema", "paths": ["db/*.sql"]}
@@ -20,15 +19,11 @@ Chaque membre doit avoir la commande `linda` dans son `PATH` et le droit de pous
 }
 ```
 
-Ne déclarez que les parties où deux sessions se gênent vraiment. Trop de zones, ou des zones trop larges, bloqueraient tout le monde. Un fichier hors zone n'est jamais verrouillé.
+Déclarez les parties où un changement en gêne souvent un autre. Des zones trop larges produiraient des avertissements que plus personne ne lit.
 
-## 2. Créer les jetons
+## 2. Supprimer les branches après le merge
 
-```sh
-linda init
-```
-
-Relancez cette commande après chaque ajout de zone. Elle ne touche pas aux zones existantes.
+Dans les réglages GitHub du dépôt, activez la suppression automatique des branches mergées. C'est ce signal qui permet à Linda d'oublier une branche terminée. Sinon, il faudra lancer `linda done <branche>` après chaque merge.
 
 ## 3. Brancher les hooks
 

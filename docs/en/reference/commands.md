@@ -12,15 +12,17 @@ All commands run from the Git repository where the team works.
 | `linda rdp pattern...` | Like `rd` | no |
 | `linda inp pattern...` | Like `in` | no |
 | `linda ls [pattern...]` | Prints all matching tuples, or all of them | no |
-| `linda init` | Creates the token of each new zone | no |
-| `linda gc` | Deletes expired tuples, frees zones whose lease has run out | no |
+| `linda done [branch...]` | Forgets merged or abandoned branches; the current one by default | no |
+| `linda lock [-ttl duration] name` | Reserves a unique resource | no |
+| `linda unlock name` | Gives back a resource you hold | no |
+| `linda gc` | Forgets branches deleted from the remote and expired tuples | no |
 | `linda hook event` | Handles a hook, see [Configuration](configuration.md) | no |
 
 `eval`, Linda's fourth primitive, is not implemented.
 
 ## Options
 
-- `-ttl`: lifetime of the tuple. Without it, the tuple never expires.
+- `-ttl`: lifetime of the tuple for `out`, unlimited by default; length of the reservation for `lock`, `1h` by default.
 - `-timeout`: maximum wait. Without it, `in` and `rd` wait forever.
 - Durations are written `30s`, `15m`, `48h`.
 - Options come before the fields. If the first field starts with a dash, separate it with `--`.
@@ -51,7 +53,7 @@ A pattern only matches a tuple with the same number of fields. If several tuples
 | Code | Meaning |
 |---|---|
 | 0 | Success; for `ls`, even if the list is empty |
-| 1 | No tuple matches, or the wait timed out |
+| 1 | No tuple matches, the wait timed out, or the resource is already reserved |
 | 2 | Error |
 
 `linda hook` has its own codes, described in [Configuration](configuration.md).

@@ -2,58 +2,65 @@
 
 [Français](../../fr/guides/dependances-et-release.md) · **English** · [README](../../../README.en.md)
 
-Linda does not read GitHub yet: these tuples are put down by hand or by the agent. The names used here are a convention, the tool does not impose them. The team must simply agree on the same words, since they are compared exactly.
+Linda thinks in **branches**, because the branch exists before the PR. It does not read PRs or issues from GitHub yet.
 
-## Declare what you are doing
+## Declare a dependency
+
+The branch `bob/login` needs `alice/token`. The reserved word `dépend` means "depends":
 
 ```sh
-linda out pr 17 "for issue" 42
-linda out pr 17 "depends on" 12
-linda out blocked 51 "waiting for the schema"
-linda out -ttl 48h intent Alice 42 "changes the auth API"
+linda out dépend bob/login alice/token
 ```
 
-`-ttl` makes an intent disappear when nobody has renewed it.
+When the agent edits a zone that another branch changes, the hook says so and recalls this command. Whether the dependency is real is for the agent, or for you, to judge.
 
-New sessions see these tuples as soon as they start, thanks to the `SessionStart` hook.
+## Declare the rest
 
-## Have the agent do it
+These tuples are a convention, the tool does not impose them:
 
-Add an instruction to the repository's `CLAUDE.md`:
+```sh
+linda out issue 42 alice/token
+linda out blocked 51 "waiting for the schema"
+linda out -ttl 48h intent Alice "will change the auth API"
+```
+
+To have the agent do it, add an instruction to the repository's `CLAUDE.md`:
 
 ```markdown
-- Before starting an issue, read `linda ls`, then publish your intent:
-  `linda out -ttl 48h intent <who> <issue> "<what you will change>"`.
-- When you open a PR, publish `linda out pr <n> "for issue" <issue>`, and
-  `linda out pr <n> "depends on" <other PR>` for each dependency.
+- When you start an issue, publish `linda out issue <n> <branch>`.
+- If your branch needs another one, publish `linda out dépend <your branch> <the other>`.
 ```
 
-This is an instruction, not a guarantee: the agent can forget it or get a dependency wrong.
+This is an instruction, not a guarantee: the agent can forget it or get it wrong.
 
 ## Ask the useful questions
 
 ```sh
-linda ls pr 17 "depends on" '?number'   # what is PR 17 waiting for?
-linda ls pr '?number' "depends on" 12   # who is waiting for PR 12?
-linda ls pr '?number' "for issue" 42    # which PRs for issue 42?
-linda ls blocked '?number' '?string'    # what is blocked?
+linda ls dépend bob/login '?string'     # what must bob/login wait for?
+linda ls dépend '?string' alice/token   # who is waiting for alice/token?
+linda ls touche auth '?' '?' '?'        # which branches change auth?
+linda ls issue 42 '?string'             # which branch handles issue 42?
 ```
+
+A branch that waits for nothing can be merged first.
 
 ## After a merge
 
-PR 12 is merged: remove the dependencies that were waiting for it. `inp` takes one at a time.
+If the branch is deleted from the remote, there is nothing to do: the next time a session starts or ends, everything about it disappears, including dependencies on it. If you keep your branches, say so:
 
 ```sh
-while linda inp pr '?number' "depends on" 12; do :; done
+linda done alice/token
 ```
+
+⚠️ A deleted branch is considered finished, **merged or not**. If you abandon a branch that another one depended on, tell those who were waiting for it.
 
 ## Decide on a release
 
-Check that nothing is blocked and that no PR in scope is still waiting for another:
-
 ```sh
+linda ls dépend '?string' '?string'
 linda ls blocked '?number' '?string'
-linda ls pr '?number' "depends on" '?number'
 ```
 
 Two empty lists mean that **nobody declared** an obstacle, not that there is none. The state of CI and PRs is checked in GitHub, and the scope remains the team's decision.
+
+To have only one session publish at a time, see [Reserve a unique resource](reserve-a-resource.md).

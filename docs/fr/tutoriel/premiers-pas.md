@@ -2,7 +2,7 @@
 
 **Français** · [English](../../en/tutorial/getting-started.md) · [README](../../../README.md)
 
-Nous allons faire travailler deux sessions sur le même dépôt et voir la seconde se faire arrêter avant le conflit. Tout se passe dans un dossier temporaire, sans toucher à GitHub. Il faut Git et Go.
+Nous allons faire travailler deux sessions sur le même dépôt et voir la seconde apprendre, avant la PR, ce que fait la première. Tout se passe dans un dossier temporaire, sans toucher à GitHub. Il faut Git et Go.
 
 ## 1. Installer la commande
 
@@ -25,6 +25,10 @@ git init -q alice
 cd alice
 git remote add origin ../equipe.git
 git config user.name Alice
+git config user.email alice@example.com
+git checkout -q -b main
+git commit -q --allow-empty -m "premier commit"
+git push -q origin main
 ```
 
 ## 3. Poser, lire et prendre un tuple
@@ -63,44 +67,62 @@ wait
 
 Quelques secondes plus tard, `("feu", "vert")` s'affiche. Les deux commandes se sont coordonnées sans se connaître.
 
-## 5. Protéger une partie du code
+## 5. Déclarer une zone
 
-Déclarons que le dossier `auth/` est une zone, et créons son jeton :
+Une zone est une partie du code sur laquelle on veut être prévenu. Ici, le dossier `auth/` :
 
 ```sh
 echo '{"zones": [{"name": "auth", "paths": ["auth/"]}]}' > .linda.json
-linda init
 ```
 
-## 6. Faire travailler deux sessions
+## 6. Travailler sur deux branches
 
-En temps normal, Claude Code appelle les hooks. Ici, nous jouons son rôle avec une petite fonction :
+En temps normal, Claude Code appelle les hooks. Ici, nous jouons son rôle avec une petite fonction. Une première session édite `auth/` sur la branche `alice/token`, puis se termine :
 
 ```sh
 editer() {
   printf '{"session_id": "%s", "cwd": "%s", "tool_input": {"file_path": "%s"}}' \
     "$1" "$PWD" "$PWD/$2" | linda hook pre-tool-use
 }
-editer session-1 auth/token.go && echo "session 1 : autorisée"
-editer session-2 auth/login.go || echo "session 2 : refusée"
+git checkout -q -b alice/token
+editer session-1 auth/token.go
+printf '{"session_id": "session-1", "cwd": "%s"}' "$PWD" | linda hook session-end
 ```
 
-La première passe. La seconde est refusée, avec le nom de celui qui tient la zone. Regardez l'espace :
+La session est finie, mais la branche n'est pas mergée. L'espace s'en souvient :
 
 ```sh
 linda ls
 ```
 
-Le tuple `("tenu", "auth", "session-1", "Alice")` dit qui travaille où.
+Le tuple `("touche", "auth", "alice/token", "Alice", false)` se lit : la branche `alice/token` modifie `auth`. `false` veut dire qu'elle n'a pas encore été poussée.
 
-## 7. Terminer la première session
+Une seconde session part de `main`, sur une autre branche, et édite le même dossier :
 
 ```sh
-printf '{"session_id": "session-1", "cwd": "%s"}' "$PWD" | linda hook session-end
-editer session-2 auth/login.go && echo "session 2 : autorisée"
+git checkout -q -b bob/login main
+editer session-2 auth/login.go
 ```
 
-La zone est libérée, la session 2 peut travailler.
+L'édition n'est pas bloquée. Mais le hook renvoie à l'agent un message qui dit que `alice/token`, non mergée, modifie aussi `auth`. Sans lui, on l'aurait découvert à la PR.
+
+## 7. Déclarer la dépendance, puis merger
+
+La seconde branche a besoin de la première. On le déclare :
+
+```sh
+linda out dépend bob/login alice/token
+linda ls dépend bob/login '?string'
+```
+
+Il faudra donc merger `alice/token` d'abord. Une fois que c'est fait :
+
+```sh
+linda done alice/token
+linda ls
+```
+
+Plus rien ne concerne `alice/token` : `bob/login` est libre d'avancer.
 
 ## Et ensuite
 

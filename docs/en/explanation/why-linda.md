@@ -14,16 +14,22 @@ To warn someone, you have to know whom to warn. But a session precisely does not
 
 Linda turns the problem around. You address nobody: you put down a description of what you are doing, and those it concerns find it by its content. Writer and reader need neither to know each other nor to be present at the same time. A session opened tomorrow will read what is put down today.
 
-## Taking, not only reading
+## Branches isolate, but they hide
 
-A shared document would also let everyone read. But two sessions could read "auth is free" at the same instant and both start. `in` removes the tuple as it reads it: only one of the two gets it. Locks and task queues are built with this single operation.
+With one branch or worktree per session, nobody overwrites anybody's work. The price is invisibility: until the PR, nothing says that two branches change the same part of the code, or that one needs the other.
+
+Linda does not replace that isolation. It makes visible what isolation hides.
+
+## Taking, when there is only one
+
+Some things cannot be duplicated in a branch: an issue to handle, a test environment, a release to publish. Two sessions could read "it is free" at the same instant and both start. `in` removes the tuple as it reads it: only one of the two gets it.
 
 ## Hooks rather than instructions
 
 An instruction in a prompt is followed often, not always. A hook runs every time. Hence this split:
 
-- **to the hook**, what is mechanical: announcing the session, taking the zone, giving it back;
-- **to the agent**, what takes judgement: "this PR depends on number 12".
+- **to the hook**, what is mechanical: announcing the session and the zones the branch changes, warning the others, tidying up;
+- **to the agent**, what takes judgement: "this branch depends on that one".
 
 The first is reliable. The second can be wrong, and no hook will change that. This split is detailed in [Determinism and semantics](determinism-and-semantics.md).
 
@@ -41,8 +47,8 @@ Conflicting priorities, a design disagreement or a release scope nobody decided 
 
 Try it for a few weeks on one repository. It is not worth its cost if:
 
-- refused edits get in the way more often than they prevent a conflict;
-- nobody, human or agent, reads the tuples of the others;
+- the warnings are mostly irrelevant, and nobody reads them any more;
+- they never change what the agent or the human does;
 - declared dependencies are wrong too often.
 
 ## Further reading

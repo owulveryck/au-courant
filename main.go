@@ -21,13 +21,15 @@ const usage = `linda : un espace de tuples dans un dépôt Git
   linda rdp motif...                 comme rd, sans attendre
   linda inp motif...                 comme in, sans attendre
   linda ls  [motif...]               lit tous les tuples correspondants
-  linda init                         crée le jeton de chaque zone de .linda.json
-  linda gc                           retire les tuples expirés, libère les zones
+  linda done [branche...]            oublie des branches mergées ou abandonnées
+  linda lock [-ttl 1h] nom           réserve une ressource unique
+  linda unlock nom                   rend la ressource
+  linda gc                           oublie les branches supprimées, les tuples expirés
   linda hook session-start|pre-tool-use|session-end
 
 Dans un motif, ?, ?string, ?number et ?bool acceptent toute valeur du type.
 Mettez-les entre guillemets ('?number') : le shell interprète le « ? ».
-Codes de sortie : 0 trouvé, 1 rien ne correspond, 2 erreur.
+Codes de sortie : 0 réussite, 1 rien ne correspond ou ressource déjà réservée, 2 erreur.
 `
 
 func main() {
@@ -45,8 +47,12 @@ func main() {
 		os.Exit(runHook(ctx, event, os.Stdin, os.Stdout, os.Stderr))
 	}
 	err := run(ctx, os.Args[1], os.Args[2:])
+	var he *HeldError
 	switch {
 	case err == nil:
+	case errors.As(err, &he):
+		fmt.Fprintln(os.Stderr, "linda :", err)
+		os.Exit(1)
 	case errors.Is(err, ErrNoMatch), errors.Is(err, context.DeadlineExceeded):
 		fmt.Fprintln(os.Stderr, "linda :", ErrNoMatch)
 		os.Exit(1)
@@ -63,9 +69,11 @@ func run(ctx context.Context, cmd string, args []string) error {
 	switch cmd {
 	case "out":
 		fs.DurationVar(&ttl, "ttl", 0, "durée de vie")
+	case "lock":
+		fs.DurationVar(&ttl, "ttl", time.Hour, "durée de la réservation")
 	case "in", "rd":
 		fs.DurationVar(&timeout, "timeout", 0, "attente maximale")
-	case "inp", "rdp", "ls", "init", "gc":
+	case "inp", "rdp", "ls", "done", "unlock", "gc":
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		return fmt.Errorf("commande inconnue %q", cmd)
@@ -78,17 +86,28 @@ func run(ctx context.Context, cmd string, args []string) error {
 	s := r.space
 
 	switch cmd {
-	case "init":
-		for _, z := range r.cfg.Zones {
-			if err := s.InitZone(ctx, z.Name); err != nil {
-				return err
-			}
-			fmt.Println("zone prête :", z.Name)
+	case "done":
+		branches := fs.Args()
+		if len(branches) == 0 {
+			branches = []string{r.branch(ctx)}
 		}
-		return nil
+		n, err := s.Done(ctx, branches...)
+		fmt.Printf("%d tuple(s) retiré(s)\n", n)
+		return err
+	case "lock", "unlock":
+		if fs.NArg() != 1 {
+			return fmt.Errorf("%s attend un nom de ressource", cmd)
+		}
+		if cmd == "unlock" {
+			return s.Unlock(ctx, fs.Arg(0), r.user(ctx), r.branch(ctx))
+		}
+		if ttl <= 0 {
+			return errors.New("-ttl doit être positif")
+		}
+		return s.Lock(ctx, fs.Arg(0), r.user(ctx), r.branch(ctx), ttl)
 	case "gc":
-		n, err := s.Collect(ctx)
-		fmt.Printf("%d tuple(s) expiré(s) traité(s)\n", n)
+		n, err := s.Sweep(ctx)
+		fmt.Printf("%d tuple(s) retiré(s) ou libéré(s)\n", n)
 		return err
 	case "ls":
 		var es []Entry

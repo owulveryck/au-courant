@@ -12,7 +12,6 @@ At the root of the repository, create `.linda.json`:
 
 ```json
 {
-  "lease": "1h",
   "zones": [
     {"name": "auth", "paths": ["auth/"]},
     {"name": "schema", "paths": ["db/*.sql"]}
@@ -20,15 +19,11 @@ At the root of the repository, create `.linda.json`:
 }
 ```
 
-Declare only the parts where two sessions really get in each other's way. Too many zones, or zones that are too wide, would block everyone. A file outside any zone is never locked.
+Declare the parts where one change often gets in the way of another. Zones that are too wide would produce warnings nobody reads any more.
 
-## 2. Create the tokens
+## 2. Delete branches after the merge
 
-```sh
-linda init
-```
-
-Run this command again after adding a zone. It does not touch existing ones.
+In the repository's GitHub settings, turn on the automatic deletion of merged branches. That is the signal that lets Linda forget a finished branch. Otherwise, you will have to run `linda done <branch>` after each merge.
 
 ## 3. Plug in the hooks
 

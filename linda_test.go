@@ -47,6 +47,7 @@ func must(t *testing.T, err error) {
 }
 
 func TestMatch(t *testing.T) {
+	t.Parallel()
 	tup := Tuple{"pr", 17.0, true}
 	for _, c := range []struct {
 		p    Tuple
@@ -66,12 +67,14 @@ func TestMatch(t *testing.T) {
 }
 
 func TestOutRejectsFormals(t *testing.T) {
+	t.Parallel()
 	if _, err := parseFields([]string{"pr", "?number"}, false); err == nil {
 		t.Error("out accepted a formal")
 	}
 }
 
 func TestRdKeepsInWithdraws(t *testing.T) {
+	t.Parallel()
 	ctx, ss := t.Context(), clones(t, 2)
 	must(t, ss[0].Out(ctx, Tuple{"pr", 17.0}, 0))
 	for range 2 {
@@ -89,6 +92,7 @@ func TestRdKeepsInWithdraws(t *testing.T) {
 }
 
 func TestInHasExactlyOneWinnerPerTuple(t *testing.T) {
+	t.Parallel()
 	const agents, tuples = 8, 5
 	ctx, ss := t.Context(), clones(t, agents)
 	for range tuples { // identical tuples must stay distinct
@@ -119,6 +123,7 @@ func TestInHasExactlyOneWinnerPerTuple(t *testing.T) {
 }
 
 func TestInWaits(t *testing.T) {
+	t.Parallel()
 	ctx, ss := t.Context(), clones(t, 2)
 	done := make(chan error, 1)
 	go func() { _, err := ss[0].In(ctx, Tuple{"go"}); done <- err }()
@@ -138,22 +143,15 @@ func TestInWaits(t *testing.T) {
 	}
 }
 
-func TestZoneHasOneHolderAndOneToken(t *testing.T) {
+func TestLockHasOneHolderAndOneToken(t *testing.T) {
+	t.Parallel()
 	ctx, ss := t.Context(), clones(t, 6)
-	var wg sync.WaitGroup
-	for _, s := range ss {
-		wg.Go(func() {
-			if err := s.InitZone(ctx, "auth"); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
 	var mu sync.Mutex
+	var wg sync.WaitGroup
 	var winners []string
 	for _, s := range ss {
 		wg.Go(func() {
-			_, err := s.Acquire(ctx, "auth", s.Dir, "u", time.Hour)
+			err := s.Lock(ctx, "migration", s.Dir, "b", time.Hour)
 			var he *HeldError
 			if err == nil {
 				mu.Lock()
@@ -168,30 +166,31 @@ func TestZoneHasOneHolderAndOneToken(t *testing.T) {
 	if len(winners) != 1 {
 		t.Fatalf("winners: %v", winners)
 	}
-	must(t, ss[0].InitZone(ctx, "auth")) // must not mint a second token
-	must(t, ss[0].Leave(ctx, winners[0]))
-	es, err := ss[0].Find(ctx, Tuple{free, "auth"})
+	if err := ss[0].Unlock(ctx, "migration", "someone else", "b"); !errors.Is(err, ErrNoMatch) {
+		t.Fatalf("unlock by a stranger: %v", err)
+	}
+	must(t, ss[0].Unlock(ctx, "migration", winners[0], "b"))
+	must(t, ss[1].initLock(ctx, "migration")) // must not mint a second token
+	es, err := ss[0].Find(ctx, Tuple{free, "migration"})
 	must(t, err)
 	if len(es) != 1 {
 		t.Fatalf("tokens: %d", len(es))
 	}
 }
 
-func TestExpiredLeaseCanBeTakenOver(t *testing.T) {
+func TestExpiredLockCanBeTakenOver(t *testing.T) {
+	t.Parallel()
 	ctx, ss := t.Context(), clones(t, 2)
-	must(t, ss[0].InitZone(ctx, "auth"))
-	_, err := ss[0].Acquire(ctx, "auth", "crashed", "u", time.Millisecond)
-	must(t, err)
+	must(t, ss[0].Lock(ctx, "env", "crashed", "b", time.Millisecond))
 	time.Sleep(5 * time.Millisecond)
-	_, err = ss[1].Acquire(ctx, "auth", "next", "u", time.Millisecond)
-	must(t, err)
+	must(t, ss[1].Lock(ctx, "env", "next", "b", time.Millisecond))
 	time.Sleep(5 * time.Millisecond)
-	n, err := ss[0].Collect(ctx)
+	n, err := ss[0].Sweep(ctx)
 	must(t, err)
-	es, err := ss[0].Find(ctx, Tuple{free, "auth"})
+	es, err := ss[0].Find(ctx, Tuple{free, "env"})
 	must(t, err)
 	if n != 1 || len(es) != 1 {
-		t.Fatalf("collected=%d tokens=%d", n, len(es))
+		t.Fatalf("swept=%d tokens=%d", n, len(es))
 	}
 }
 
@@ -205,44 +204,136 @@ func hook(t *testing.T, event, dir, id, file string) (int, string, string) {
 	return code, out.String(), errb.String()
 }
 
-func TestHooks(t *testing.T) {
-	ctx, ss := t.Context(), clones(t, 2)
+// ok runs a hook that must succeed and returns its output.
+func ok(t *testing.T, event, dir, id, file string) string {
+	t.Helper()
+	code, out, e := hook(t, event, dir, id, file)
+	if code != 0 {
+		t.Fatalf("%s %s: %d %s", event, id, code, e)
+	}
+	return out
+}
+
+// team returns two clones with a main branch, each on its own branch.
+func team(t *testing.T) (*Space, string, string) {
+	t.Helper()
+	ss := clones(t, 2)
 	a, b := ss[0].Dir, ss[1].Dir
 	for _, d := range []string{a, b} {
-		must(t, os.WriteFile(filepath.Join(d, configName), []byte(`{"zones":[{"name":"auth","paths":["auth/"]}]}`), 0o644))
+		git(t, d, "config", "user.email", "dev@example.invalid")
 	}
-	must(t, ss[0].InitZone(ctx, "auth"))
+	git(t, a, "checkout", "-q", "-b", "main")
+	must(t, os.WriteFile(filepath.Join(a, configName), []byte(`{"refresh":"0s","zones":[{"name":"auth","paths":["auth/"]}]}`), 0o644))
+	git(t, a, "add", ".")
+	git(t, a, "commit", "-q", "-m", "init")
+	git(t, a, "push", "-q", "origin", "main")
+	git(t, filepath.Join(filepath.Dir(a), "space.git"), "symbolic-ref", "HEAD", "refs/heads/main")
+	git(t, b, "fetch", "-q", "origin")
+	git(t, b, "checkout", "-q", "-b", "b-work", "origin/main")
+	git(t, a, "checkout", "-q", "-b", "a-work")
+	return ss[0], a, b
+}
 
-	if code, out, e := hook(t, "session-start", a, "sess-a", ""); code != 0 || out != "" {
-		t.Fatalf("start a: %d %q %q", code, out, e)
+func count(t *testing.T, s *Space, p Tuple) int {
+	t.Helper()
+	es, err := s.Find(t.Context(), p)
+	must(t, err)
+	return len(es)
+}
+
+func TestBranchStaysVisibleUntilItIsDone(t *testing.T) {
+	t.Parallel()
+	s, a, b := team(t)
+	fa, fb := filepath.Join(a, "auth", "new", "x.go"), filepath.Join(b, "auth", "y.go")
+
+	ok(t, "session-start", a, "sa", "")
+	if out := ok(t, "pre-tool-use", a, "sa", fa); out != "" {
+		t.Fatalf("a is alone: %q", out)
 	}
-	if code, out, e := hook(t, "session-start", b, "sess-b", ""); code != 0 || !strings.Contains(out, "sess-a") || strings.Contains(out, "sess-b") {
-		t.Fatalf("start b: %d %q %q", code, out, e)
+	ok(t, "session-end", a, "sa", "")
+	if n := count(t, s, anySession); n != 0 {
+		t.Fatalf("sessions left: %d", n)
 	}
-	target := func(d string) string { return filepath.Join(d, "auth", "new", "token.go") }
-	for range 2 { // the second call is served by the cache
-		if code, _, e := hook(t, "pre-tool-use", a, "sess-a", target(a)); code != exitOK {
-			t.Fatalf("a: %d %s", code, e)
-		}
+
+	// Alice's session is over, her branch is not merged: b must hear about it.
+	if out := ok(t, "session-start", b, "sb", ""); !strings.Contains(out, "a-work") {
+		t.Fatalf("start b: %q", out)
 	}
-	if code, _, e := hook(t, "pre-tool-use", b, "sess-b", target(b)); code != exitBlock || !strings.Contains(e, "dev-a") {
-		t.Fatalf("b must be refused: %d %s", code, e)
+	out := ok(t, "pre-tool-use", b, "sb", fb)
+	var msg struct {
+		H struct {
+			E string `json:"hookEventName"`
+			C string `json:"additionalContext"`
+			D string `json:"permissionDecision"`
+		} `json:"hookSpecificOutput"`
 	}
-	// A second session of the same developer is a different holder.
-	if code, _, _ := hook(t, "pre-tool-use", a, "sess-a2", target(a)); code != exitBlock {
-		t.Fatalf("a2 must be refused: %d", code)
+	must(t, json.Unmarshal([]byte(out), &msg))
+	if msg.H.E != "PreToolUse" || !strings.Contains(msg.H.C, "a-work") || msg.H.D != "" {
+		t.Fatalf("edit b: %+v", msg)
 	}
-	if code, _, e := hook(t, "pre-tool-use", b, "sess-b", filepath.Join(b, "doc.md")); code != exitOK {
-		t.Fatalf("outside any zone: %d %s", code, e)
+	if out := ok(t, "pre-tool-use", b, "sb", fb); out != "" {
+		t.Fatalf("told twice: %q", out)
 	}
-	if code, _, e := hook(t, "session-end", a, "sess-a", ""); code != exitOK {
-		t.Fatalf("end: %d %s", code, e)
+	if out := ok(t, "pre-tool-use", b, "sb", filepath.Join(b, "doc.md")); out != "" {
+		t.Fatalf("outside any zone: %q", out)
 	}
-	if code, _, e := hook(t, "pre-tool-use", b, "sess-b", target(b)); code != exitOK {
-		t.Fatalf("b after release: %d %s", code, e)
+
+	// Never pushed: absence from the remote means nothing yet.
+	must(t, s.Out(t.Context(), Tuple{depends, "b-work", "a-work"}, 0))
+	_, err := s.Sweep(t.Context())
+	must(t, err)
+	if n := count(t, s, Tuple{touches, "auth", "a-work", String, false}); n != 1 {
+		t.Fatalf("unpushed branch: %d", n)
 	}
+	git(t, a, "push", "-q", "origin", "a-work")
+	_, err = s.Sweep(t.Context())
+	must(t, err)
+	if n := count(t, s, Tuple{touches, "auth", "a-work", String, true}); n != 1 {
+		t.Fatalf("pushed branch: %d", n)
+	}
+	// Merged on the server and deleted: everything about it goes away.
+	git(t, a, "push", "-q", "origin", "--delete", "a-work")
+	n, err := s.Sweep(t.Context())
+	must(t, err)
+	if n != 2 || count(t, s, Tuple{touches, "auth", "a-work", String, Bool}) != 0 || count(t, s, anyDepends) != 0 {
+		t.Fatalf("deleted branch still there (n=%d)", n)
+	}
+	if count(t, s, Tuple{touches, "auth", "b-work", String, Bool}) != 1 {
+		t.Fatal("b-work must stay")
+	}
+	done, err := s.Done(t.Context(), "b-work")
+	must(t, err)
+	if done != 1 {
+		t.Fatalf("done: %d", done)
+	}
+}
+
+func TestTwoSessionsOnTheSameBranch(t *testing.T) {
+	t.Parallel()
+	s, a, _ := team(t)
+	f := filepath.Join(a, "auth", "x.go")
+	ok(t, "session-start", a, "s1", "")
+	ok(t, "session-start", a, "s2", "")
+	if out := ok(t, "pre-tool-use", a, "s1", f); !strings.Contains(out, "autre session") {
+		t.Fatalf("s1: %q", out)
+	}
+	ok(t, "pre-tool-use", a, "s2", f)
+	if n := count(t, s, anyTouch); n != 1 {
+		t.Fatalf("one branch, one tuple: %d", n)
+	}
+	// Changing branch moves the session; the default branch is not recorded.
+	git(t, a, "checkout", "-q", "main")
+	ok(t, "pre-tool-use", a, "s1", f)
+	if count(t, s, Tuple{session, "s1", String, "main"}) != 1 || count(t, s, anyTouch) != 1 {
+		t.Fatal("switch to main")
+	}
+}
+
+func TestUnreachableRemoteOnlyWarns(t *testing.T) {
+	t.Parallel()
+	_, a, _ := team(t)
 	git(t, a, "remote", "set-url", "origin", filepath.Join(a, "nowhere"))
-	if code, _, _ := hook(t, "pre-tool-use", a, "sess-a", target(a)); code != exitWarn {
-		t.Fatalf("an unreachable remote must not block: %d", code)
+	if code, _, e := hook(t, "pre-tool-use", a, "s", filepath.Join(a, "auth", "x.go")); code != 1 || e == "" {
+		t.Fatalf("%d %q", code, e)
 	}
 }

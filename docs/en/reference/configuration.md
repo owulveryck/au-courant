@@ -4,12 +4,13 @@
 
 ## `.linda.json`
 
-Placed at the root of the repository. Optional: without it, no zone is protected.
+Placed at the root of the repository. Optional: without it, no zone is followed.
 
 | Field | Role | Default |
 |---|---|---|
 | `remote` | Remote that holds the space | `origin` |
-| `lease` | Length of the lease on a zone | `1h` |
+| `ttl` | How long a branch stays reported without a new edit | `336h` (14 days) |
+| `refresh` | Delay before a session looks at the space again for a zone | `10m` |
 | `zones` | List of `{"name", "paths"}` | empty |
 
 Each path in `paths` is relative to the root:
@@ -25,26 +26,26 @@ The first zone that covers a file wins.
 
 | Event | Effect |
 |---|---|
-| `session-start` | Publishes the session for 24 h, then prints the team's tuples, which Claude Code adds to the context |
-| `pre-tool-use` | Takes the zone of the edited file, or renews its lease |
-| `session-end` | Withdraws the session and frees its zones |
+| `session-start` | Publishes the session for 24 h, tidies up, then prints the team's tuples, which Claude Code adds to the context |
+| `pre-tool-use` | If the file is in a zone: records that the branch changes it, and tells the agent about the other branches that change it |
+| `session-end` | Withdraws the session and tidies up; the changed zones stay reported |
 
-| Code | Meaning |
-|---|---|
-| 0 | The action goes ahead |
-| 1 | A problem is reported (network, configuration, missing token), the action goes ahead |
-| 2 | Edit refused: another session holds the zone |
+No hook blocks. The exit code is 0, or 1 if a problem is reported (network, configuration); the action goes ahead in both cases.
 
-The space is not queried while the session still has more than half of its lease.
+A session is told only once about each branch and each other session.
+
+Nothing is recorded for the repository's default branch or outside any branch.
 
 ## Reserved tuples
 
 | Tuple | Meaning |
 |---|---|
-| `("zone", name)` | The zone has been initialised |
-| `("libre", zone)` | Free: nobody is editing the zone |
-| `("tenu", zone, session, user)` | Held: a session has the zone, until its lease runs out |
 | `("session", id, user, branch)` | A session is in progress |
+| `("touche", zone, branch, user, pushed)` | Touches: an unmerged branch changes the zone; `pushed` becomes `true` once the branch has been seen on the remote |
+| `("dépend", branch, other)` | Depends: the branch is merged after the other |
+| `("ressource", name)` | The resource has been used before |
+| `("libre", name)` | Free: nobody holds the resource |
+| `("tenu", name, user, branch)` | Held: the resource is reserved, until the lease runs out |
 
 `user` is the value of `git config user.name`. All other tuples are yours to define.
 
@@ -53,7 +54,8 @@ The space is not queried while the session still has more than half of its lease
 | Where | What |
 |---|---|
 | `refs/linda/t/<random>`, remote | A tuple |
-| `refs/linda/zone/<digest>`, remote | A zone marker |
-| `.git/linda/<digest>.json`, local | The leases a session knows about |
+| `refs/linda/touche/<digest>`, remote | A `touche` tuple: only one per zone and branch |
+| `refs/linda/ressource/<digest>`, remote | A `ressource` tuple |
+| `.git/linda/<digest>.json`, local | What a session already knows |
 
 Each ref points to a JSON blob: `{"tuple": [...], "expires": "..."}`, where `expires` is optional.

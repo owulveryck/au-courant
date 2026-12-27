@@ -8,21 +8,21 @@ Un LLM comprend ce qu'il lit, mais il ne fait pas deux fois la même chose. Un p
 
 ## Le problème des consignes
 
-On peut écrire dans un prompt : « avant de modifier `auth/`, vérifie que personne n'y travaille ». L'agent le fera souvent. Puis un jour, au milieu d'une longue session, il l'oubliera.
+On peut écrire dans un prompt : « avant de modifier `auth/`, regarde si une autre branche y touche ». L'agent le fera souvent. Puis un jour, au milieu d'une longue session, il l'oubliera.
 
-Pour la qualité d'un texte, « souvent » suffit. Pour un verrou, non : un verrou respecté neuf fois sur dix n'est pas un verrou.
+Ce jour-là, le conflit arrive à la PR. Et l'oubli ne se voit pas : rien ne distingue « personne n'y touche » de « je n'ai pas regardé ».
 
 ## Les hooks : retirer la décision à l'agent
 
 Un hook est une commande que Claude Code lance lui-même à un moment précis de la session. L'agent ne choisit ni de l'appeler, ni de l'ignorer.
 
-| Moment | Hook | Primitive Linda | Ce que l'agent n'a plus à penser |
+| Moment | Hook | Dans l'espace | Ce que l'agent n'a plus à penser |
 |---|---|---|---|
 | La session s'ouvre | `SessionStart` | `out` de la session, lecture de l'espace | Se signaler, regarder ce que font les autres |
-| Avant une édition | `PreToolUse` | `in` du jeton `libre`, `out` du verrou `tenu` | Vérifier que la zone est disponible |
-| La session se ferme | `SessionEnd` | `in` du verrou, `out` du jeton | Rendre la zone |
+| Une édition dans une zone | `PreToolUse` | `out` de `touche`, lecture des autres branches | Dire ce qu'il modifie, vérifier qui d'autre le modifie |
+| La session se ferme | `SessionEnd` | `in` de la session, ménage | Retirer ce qui n'est plus vrai |
 
-Si la zone est prise, le hook sort avec le code 2 : Claude Code refuse l'édition et transmet la raison à l'agent. Celui-ci peut alors réfléchir à quoi faire d'autre. La règle est appliquée par la machine, la réaction est laissée à l'intelligence.
+Le hook ne bloque pas l'édition. Il garantit que l'information **arrive** à l'agent. Ce que l'agent en fait relève du jugement : partir de l'autre branche, déclarer une dépendance, demander à l'utilisateur, ou continuer parce que les deux travaux sont indépendants.
 
 ## Quatre couches, de la plus sûre à la moins sûre
 
@@ -31,19 +31,19 @@ Si la zone est prise, le hook sort avec le code 2 : Claude Code refuse l'éditio
 | Atomicité | Qui obtient le tuple ? | Git | Un seul gagnant |
 | Déclenchement | Quand appelle-t-on Linda ? | Le hook | À chaque événement prévu |
 | Forme | Ce tuple correspond-il au motif ? | `linda` | Comparaison exacte |
-| Sens | Cette PR dépend-elle vraiment de la 12 ? | L'agent ou l'humain | Un jugement, qui peut être faux |
+| Sens | Cette branche dépend-elle vraiment de l'autre ? | L'agent ou l'humain | Un jugement, qui peut être faux |
 
-Chaque couche s'appuie sur celles du dessus. Une erreur de sens peut produire une mauvaise information, mais jamais deux détenteurs d'une même zone.
+Chaque couche s'appuie sur celles du dessus. Une erreur de sens peut produire une mauvaise information, mais jamais deux détenteurs d'une même ressource.
 
 ## La sémantique : un type exact, un contenu libre
 
 Prenons ce tuple :
 
 ```
-("intention", "Alice", 42, "modifie l'API auth")
+("intention", "Alice", "va modifier l'API auth")
 ```
 
-Les trois premiers champs servent à **retrouver** le tuple. Ils sont comparés à l'identique. Le dernier sert à **comprendre**. `linda` le transporte sans l'interpréter ; c'est l'agent qui verra que « modifie l'API auth » concerne aussi son travail sur la page de connexion.
+Les deux premiers champs servent à **retrouver** le tuple. Ils sont comparés à l'identique. Le dernier sert à **comprendre**. `linda` le transporte sans l'interpréter ; c'est l'agent qui verra que « va modifier l'API auth » concerne aussi son travail sur la page de connexion.
 
 On pourrait vouloir un matching sémantique, où `in` retirerait un tuple « assez proche » de la demande. Nous l'écartons pour `in` :
 
@@ -58,16 +58,16 @@ Aujourd'hui, la lecture par le sens se fait simplement : le hook `SessionStart` 
 
 ## Ce que « déterministe » ne veut pas dire
 
-- **On ne peut pas prédire qui gagnera.** Si deux sessions demandent la même zone, l'une des deux l'obtient, sans qu'on sache laquelle. Ce qui est garanti, c'est qu'il n'y en aura qu'une.
+- **On ne peut pas prédire qui gagnera.** Si deux sessions réservent la même ressource, l'une des deux l'obtient, sans qu'on sache laquelle. Ce qui est garanti, c'est qu'il n'y en aura qu'une.
 - **Le choix d'un tuple reste arbitraire** quand plusieurs correspondent. C'était déjà le cas dans Linda.
-- **Un hook peut échouer.** Après un crash, `SessionEnd` ne s'exécute pas : c'est pour cela que les verrous ont un bail. Et si le réseau est coupé, l'édition passe, avec un avertissement.
+- **Un hook peut échouer.** Après un crash, `SessionEnd` ne s'exécute pas : c'est pour cela que les tuples des sessions et les réservations expirent. Et si le réseau est coupé, l'édition passe, avec un avertissement.
 - **Un hook ne voit que ce qu'on lui montre.** Une commande `sed` lancée par l'agent ne passe pas par `PreToolUse` tel qu'il est configuré.
 
 ## Où placer la prochaine règle ?
 
 Pour chaque nouvelle idée, posez-vous la question : **un programme peut-il décider sans comprendre ?**
 
-- **Oui** : mettez-la dans un hook. « Une PR doit déclarer ses dépendances, même pour dire qu'il n'y en a pas. »
+- **Oui** : mettez-la dans un hook. « Cette branche modifie la zone `auth`. »
 - **Non** : laissez-la à l'agent. « Cette dépendance est-elle réelle ? »
 
-Souvent, il faut les deux : le hook exige que la réponse existe, l'agent la fournit, et un humain peut la corriger.
+Souvent, il faut les deux : le hook apporte le fait, l'agent en tire une conclusion, et un humain peut la corriger.

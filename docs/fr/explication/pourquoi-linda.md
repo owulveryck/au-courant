@@ -14,16 +14,22 @@ Pour prévenir quelqu'un, il faut savoir qui prévenir. Or une session ignore ju
 
 Linda retourne le problème. On ne s'adresse à personne : on pose une description de ce qu'on fait, et ceux que cela concerne la trouvent par son contenu. L'auteur et le lecteur n'ont besoin ni de se connaître, ni d'être présents en même temps. Une session ouverte demain lira ce qui est posé aujourd'hui.
 
-## Prendre, et pas seulement lire
+## Les branches isolent, mais elles cachent
 
-Un document partagé permettrait aussi de lire. Mais deux sessions pourraient y lire « auth est libre » au même instant et se lancer toutes les deux. `in` retire le tuple en le lisant : une seule des deux l'obtient. Les verrous et les files de tâches se construisent avec cette seule opération.
+Avec une branche ou un worktree par session, personne n'écrase le travail de personne. Le prix à payer est l'invisibilité : jusqu'à la PR, rien ne dit que deux branches modifient la même partie du code, ni que l'une a besoin de l'autre.
+
+Linda ne remplace pas cette isolation. Il rend visible ce qu'elle cache.
+
+## Prendre, quand il n'y en a qu'un
+
+Certaines choses ne se dupliquent pas dans une branche : une issue à traiter, un environnement de test, une release à publier. Deux sessions pourraient lire « c'est libre » au même instant et se lancer toutes les deux. `in` retire le tuple en le lisant : une seule des deux l'obtient.
 
 ## Des hooks plutôt que des consignes
 
 Une consigne dans un prompt est suivie souvent, pas toujours. Un hook s'exécute à chaque fois. D'où ce partage :
 
-- **au hook**, ce qui est mécanique : signaler la session, prendre la zone, la rendre ;
-- **à l'agent**, ce qui demande du jugement : « cette PR dépend de la 12 ».
+- **au hook**, ce qui est mécanique : signaler la session et les zones que modifie la branche, prévenir les autres, faire le ménage ;
+- **à l'agent**, ce qui demande du jugement : « cette branche dépend de l'autre ».
 
 Le premier est fiable. Le second peut être faux, et aucun hook n'y changera rien. Ce partage est détaillé dans [Déterminisme et sémantique](determinisme-et-semantique.md).
 
@@ -41,8 +47,8 @@ Des priorités contradictoires, un désaccord de conception ou un périmètre de
 
 Essayez-la quelques semaines sur un dépôt. Elle ne vaut pas son coût si :
 
-- les refus d'édition gênent plus souvent qu'ils n'évitent un conflit ;
-- personne, humain ou agent, ne lit les tuples des autres ;
+- les avertissements sont le plus souvent sans intérêt, et plus personne ne les lit ;
+- ils ne changent jamais ce que fait l'agent ou l'humain ;
 - les dépendances déclarées sont trop souvent fausses.
 
 ## Pour aller plus loin

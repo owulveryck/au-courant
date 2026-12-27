@@ -4,12 +4,13 @@
 
 ## `.linda.json`
 
-Placé à la racine du dépôt. Facultatif : sans lui, aucune zone n'est protégée.
+Placé à la racine du dépôt. Facultatif : sans lui, aucune zone n'est suivie.
 
 | Champ | Rôle | Défaut |
 |---|---|---|
 | `remote` | Dépôt distant qui porte l'espace | `origin` |
-| `lease` | Durée du bail sur une zone | `1h` |
+| `ttl` | Durée pendant laquelle une branche reste signalée sans nouvelle édition | `336h` (14 jours) |
+| `refresh` | Délai avant qu'une session consulte à nouveau l'espace pour une zone | `10m` |
 | `zones` | Liste de `{"name", "paths"}` | vide |
 
 Chaque chemin de `paths` est relatif à la racine :
@@ -25,26 +26,26 @@ La première zone qui couvre un fichier l'emporte.
 
 | Événement | Effet |
 |---|---|
-| `session-start` | Publie la session pour 24 h, puis affiche les tuples de l'équipe, que Claude Code ajoute au contexte |
-| `pre-tool-use` | Prend la zone du fichier édité, ou renouvelle son bail |
-| `session-end` | Retire la session et libère ses zones |
+| `session-start` | Publie la session pour 24 h, fait le ménage, puis affiche les tuples de l'équipe, que Claude Code ajoute au contexte |
+| `pre-tool-use` | Si le fichier est dans une zone : signale que la branche la modifie, et informe l'agent des autres branches qui la modifient |
+| `session-end` | Retire la session et fait le ménage ; les zones modifiées restent signalées |
 
-| Code | Sens |
-|---|---|
-| 0 | L'action continue |
-| 1 | Problème signalé (réseau, configuration, jeton absent), l'action continue |
-| 2 | Édition refusée : une autre session tient la zone |
+Aucun hook ne bloque. Le code de sortie est 0, ou 1 si un problème est signalé (réseau, configuration) ; l'action continue dans les deux cas.
 
-L'espace n'est pas consulté tant qu'il reste à la session plus de la moitié de son bail.
+Une session n'est prévenue qu'une fois de chaque branche et de chaque autre session.
+
+Rien n'est enregistré pour la branche par défaut du dépôt ni hors de toute branche.
 
 ## Tuples réservés
 
 | Tuple | Sens |
 |---|---|
-| `("zone", nom)` | La zone a été initialisée |
-| `("libre", zone)` | Personne n'édite la zone |
-| `("tenu", zone, session, utilisateur)` | Une session tient la zone, jusqu'à la fin de son bail |
 | `("session", id, utilisateur, branche)` | Une session est en cours |
+| `("touche", zone, branche, utilisateur, poussée)` | Une branche non mergée modifie la zone ; `poussée` devient `true` une fois la branche vue sur le dépôt distant |
+| `("dépend", branche, autre)` | La branche se merge après l'autre |
+| `("ressource", nom)` | La ressource a déjà été utilisée |
+| `("libre", nom)` | Personne ne tient la ressource |
+| `("tenu", nom, utilisateur, branche)` | La ressource est réservée, jusqu'à la fin du bail |
 
 `utilisateur` est la valeur de `git config user.name`. Tous les autres tuples sont libres.
 
@@ -53,7 +54,8 @@ L'espace n'est pas consulté tant qu'il reste à la session plus de la moitié d
 | Où | Quoi |
 |---|---|
 | `refs/linda/t/<aléatoire>`, dépôt distant | Un tuple |
-| `refs/linda/zone/<empreinte>`, dépôt distant | Une marque de zone |
-| `.git/linda/<empreinte>.json`, local | Les baux connus d'une session |
+| `refs/linda/touche/<empreinte>`, dépôt distant | Un tuple `touche` : un seul par zone et par branche |
+| `refs/linda/ressource/<empreinte>`, dépôt distant | Un tuple `ressource` |
+| `.git/linda/<empreinte>.json`, local | Ce qu'une session sait déjà |
 
 Chaque ref pointe vers un blob JSON : `{"tuple": [...], "expires": "..."}`, où `expires` est facultatif.
