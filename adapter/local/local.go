@@ -22,11 +22,17 @@ import (
 
 const poll = 50 * time.Millisecond
 
-// Space is an append-only log. A line adds a tuple or withdraws an earlier one.
-type Space struct{ path string }
+// Space is a log. A line adds a tuple or withdraws an earlier one. When too many
+// lines say nothing any more, the file is rewritten without them.
+type Space struct {
+	path  string
+	slack int // useless lines always tolerated; if negative, none ever is
+}
+
+const slack = 200
 
 type entry struct {
-	Seq   int      `json:"seq,omitempty"` // of the added tuple
+	Seq   int      `json:"seq,omitempty"` // of the added tuple; alone, the last one given
 	Tuple ts.Tuple `json:"tuple,omitempty"`
 	Gone  int      `json:"gone,omitempty"` // seq of the withdrawn tuple
 }
@@ -35,55 +41,108 @@ func Open(path string) (*Space, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	return &Space{path}, nil
+	return &Space{path, slack}, nil
+}
+
+// content is what the file holds.
+type content struct {
+	lines   [][]byte // all of them, as they are
+	entries []entry  // of each line; a damaged one is empty
+	gone    map[int]bool
+	last    int   // the last seq given
+	end     int64 // where the next line goes
+	damaged int
+}
+
+func (c *content) present() []entry {
+	var all []entry
+	for _, e := range c.entries {
+		if len(e.Tuple) > 0 && !c.gone[e.Seq] {
+			all = append(all, e)
+		}
+	}
+	return all
+}
+
+func readAll(file io.Reader) (*content, error) {
+	c := &content{gone: map[int]bool{}}
+	unsure := 0 // damaged lines since the last seq that was read
+	for r := bufio.NewReader(file); ; {
+		line, err := r.ReadBytes('\n')
+		if errors.Is(err, io.EOF) {
+			// Each may have given a seq, which must not be given twice: whoever
+			// has seen the first tuple would never see the second.
+			c.last += unsure
+			return c, nil // a line cut short by a crash is overwritten
+		}
+		if err != nil {
+			return nil, err
+		}
+		c.end += int64(len(line))
+		var e entry
+		err = json.Unmarshal(line, &e)
+		const most = 1 << 53
+		switch {
+		case err == nil && e.Gone > 0 && e.Gone <= c.last:
+			c.gone[e.Gone] = true
+		case err == nil && e.Gone == 0 && e.Seq > c.last && e.Seq < most:
+			c.last, unsure = e.Seq, 0
+		case err == nil && e.Gone == 0 && e.Seq == c.last && e.Seq > 0 && len(e.Tuple) == 0:
+			unsure = 0 // the last one given, after a rewriting
+		default: // better to lose a line than to silence everybody
+			e = entry{}
+			c.damaged++
+			unsure++
+		}
+		c.lines, c.entries = append(c.lines, line), append(c.entries, e)
+	}
+}
+
+// open returns the file, under an exclusive lock until it is closed.
+func (s *Space) open() (*os.File, error) {
+	for {
+		file, err := os.OpenFile(s.path, os.O_RDWR|os.O_CREATE, 0o600)
+		if err != nil {
+			return nil, err
+		}
+		for {
+			if err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX); !errors.Is(err, syscall.EINTR) {
+				break
+			}
+		}
+		if err != nil {
+			file.Close()
+			return nil, fmt.Errorf("%s: %w", s.path, err)
+		}
+		// It may have been rewritten while we were waiting.
+		mine, err := file.Stat()
+		if err == nil {
+			var now os.FileInfo
+			if now, err = os.Stat(s.path); err == nil && os.SameFile(mine, now) {
+				return file, nil
+			}
+		}
+		file.Close()
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
 }
 
 // update gives f the tuples present and the last seq, under an exclusive lock,
 // and appends the entry it returns, if any.
 func (s *Space) update(f func(present []entry, last int) *entry) error {
-	file, err := os.OpenFile(s.path, os.O_RDWR|os.O_CREATE, 0o600)
+	file, err := s.open()
 	if err != nil {
 		return err
 	}
 	defer file.Close() // also releases the lock
-	for {
-		if err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX); !errors.Is(err, syscall.EINTR) {
-			break
-		}
-	}
+	c, err := readAll(file)
 	if err != nil {
-		return fmt.Errorf("%s: %w", s.path, err)
+		return err
 	}
-	var all []entry
-	gone := map[int]bool{}
-	last, end := 0, int64(0)
-	for r := bufio.NewReader(file); ; {
-		line, err := r.ReadBytes('\n')
-		if errors.Is(err, io.EOF) {
-			break // a line cut short by a crash is overwritten
-		}
-		if err != nil {
-			return err
-		}
-		end += int64(len(line))
-		var e entry
-		if err := json.Unmarshal(line, &e); err != nil {
-			return fmt.Errorf("%s: %w", s.path, err)
-		}
-		if e.Gone != 0 {
-			gone[e.Gone] = true
-			continue
-		}
-		last = e.Seq
-		all = append(all, e)
-	}
-	present := all[:0]
-	for _, e := range all {
-		if !gone[e.Seq] {
-			present = append(present, e)
-		}
-	}
-	e := f(present, last)
+	present := c.present()
+	e := f(present, c.last)
 	if e == nil {
 		return nil
 	}
@@ -91,11 +150,59 @@ func (s *Space) update(f func(present []entry, last int) *entry) error {
 	if err != nil {
 		return err
 	}
-	if err := file.Truncate(end); err != nil {
+	if err := file.Truncate(c.end); err != nil {
 		return err
 	}
-	_, err = file.WriteAt(append(b, '\n'), end)
-	return err
+	if _, err = file.WriteAt(append(b, '\n'), c.end); err != nil {
+		return err
+	}
+	if e.Gone != 0 {
+		c.gone[e.Gone] = true
+		// The lines of a withdrawn tuple are two: its own, and this kind.
+		if useless := len(c.lines) + 1 - c.damaged - (len(present) - 1); useless > s.slack && (useless > len(c.lines)/2 || s.slack < 0) {
+			s.rewrite(c) // if it fails, the file is only longer than it could be
+		}
+	}
+	return nil
+}
+
+// rewrite replaces the file by one without what was withdrawn. The damaged
+// lines are kept, for a person to look at.
+func (s *Space) rewrite(c *content) error {
+	path, err := filepath.EvalSymlinks(s.path)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*") // 0600
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // fails once renamed
+	w := bufio.NewWriter(tmp)
+	for i, e := range c.entries {
+		if e.Seq == 0 && e.Gone == 0 || len(e.Tuple) > 0 && !c.gone[e.Seq] {
+			w.Write(c.lines[i])
+		}
+	}
+	fmt.Fprintf(w, "{\"seq\":%d}\n", c.last)
+	if err := errors.Join(w.Flush(), tmp.Sync(), tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+// Damaged returns the number of lines that cannot be read, and are ignored.
+func (s *Space) Damaged() (int, error) {
+	file, err := s.open()
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	c, err := readAll(file)
+	if err != nil {
+		return 0, err
+	}
+	return c.damaged, nil
 }
 
 func (s *Space) Out(_ context.Context, t ts.Tuple) error {

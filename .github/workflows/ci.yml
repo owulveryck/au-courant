@@ -26,13 +26,19 @@ jobs:
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: No decision is lost, target: FuzzNoDecisionIsLost, package: core}
+          - {name: A damaged file silences nobody, target: FuzzDamagedFile, package: adapter/local}
+    name: fuzz (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: No decision is lost
-        run: go test -run '^$' -fuzz '^FuzzNoDecisionIsLost$' -fuzztime 30s ./core
+      - run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 30s ./${{ matrix.package }}
       - name: Keep what made it fail
         if: failure()
-        run: cat core/testdata/fuzz/FuzzNoDecisionIsLost/* || true
+        run: cat ${{ matrix.package }}/testdata/fuzz/*/* || true

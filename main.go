@@ -127,5 +127,13 @@ func list(ctx context.Context, args []string) error {
 	for _, t := range found {
 		fmt.Println(t)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if s, ok := w.core.Space.(interface{ Damaged() (int, error) }); ok {
+		if n, err := s.Damaged(); err == nil && n > 0 {
+			fmt.Fprintf(os.Stderr, "au-courant : %d ligne(s) illisible(s) dans l'espace, ignorée(s)\n", n)
+		}
+	}
+	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -111,9 +112,40 @@ func InForce(tuples []ts.Tuple) []ts.Tuple {
 	return slices.DeleteFunc(tuples, func(t ts.Tuple) bool { return t[fKind] == decision && gone[ref(t)] })
 }
 
-// alive records a sign of life.
+// alive records a sign of life, in place of the previous one.
 func (s Session) alive(ctx context.Context, space ts.Space) error {
+	if err := withdraw(ctx, space, ts.Pattern{presence, s.ID, ts.String}); err != nil {
+		return err
+	}
 	return space.Out(ctx, ts.Tuple{presence, s.ID, time.Now().UTC().Format(time.RFC3339)})
+}
+
+// modified records that a file has changed. Only the last time is kept: it is
+// also the one that others have yet to hear about.
+func (s Session) modified(ctx context.Context, space ts.Space, subject, file string) error {
+	if err := withdraw(ctx, space, ts.Pattern{modif, s.ID, ts.String, subject, file, ts.String}); err != nil {
+		return err
+	}
+	return s.publish(ctx, space, modif, subject, file)
+}
+
+// withdraw takes away the tuples that match p, which only this session writes.
+func withdraw(ctx context.Context, space ts.Space, p ts.Pattern) error {
+	mine, _, err := space.Since(ctx, p, "")
+	if err != nil {
+		return err
+	}
+	// Another hook of the session may be doing the same: never wait for long.
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	for range mine {
+		if _, err := space.In(ctx, p); errors.Is(err, context.DeadlineExceeded) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // lastSigns returns when each session last gave a sign of life. Whatever it
@@ -157,14 +189,8 @@ func (s Session) leave(ctx context.Context, space ts.Space) error {
 		{subscription, s.ID, ts.String, ts.String, ts.String, ts.String},
 		{presence, s.ID, ts.String},
 	} {
-		mine, _, err := space.Since(ctx, p, "")
-		if err != nil {
+		if err := withdraw(ctx, space, p); err != nil {
 			return err
-		}
-		for range mine { // they are there, so In does not wait
-			if _, err := space.In(ctx, p); err != nil {
-				return err
-			}
 		}
 	}
 	return nil

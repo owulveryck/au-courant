@@ -62,7 +62,7 @@ The tool only validates, and says so. The `PostToolUse` hook does the publishing
 | `au-courant subject open NAME DESCRIPTION` | Opens a subject |
 | `au-courant subject close NAME` | Closes a subject opened this way; what was said about it stays |
 | `au-courant eval FOLDER` | Measures the classifier on `subjects.json` and `exchanges.jsonl` |
-| `au-courant ls` | Prints what sessions said and did |
+| `au-courant ls` | Prints what sessions said and did, and reports the lines of the space that cannot be read, which are ignored |
 | `au-courant ls décision '?' '?' auth '?' '?'` | Prints the matching tuples |
 
 A pattern has as many fields as the tuple. `'?'` accepts any value; keep the quotes, the shell gives `?` a meaning of its own.

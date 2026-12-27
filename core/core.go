@@ -196,7 +196,9 @@ func (c *Core) BeforeEdit(ctx context.Context, s Session, subject string) (strin
 
 // Edited records a fact: a file that depends on subject has changed.
 func (c *Core) Edited(ctx context.Context, s Session, subject, file string) (string, error) {
-	if err := s.publish(ctx, c.Space, modif, subject, file); err != nil {
+	// One hook at a time, or two of them could withdraw what the other publishes.
+	err := c.Memory.Update(s.ID, func(*State) error { return s.modified(ctx, c.Space, subject, file) })
+	if err != nil {
 		return "", err
 	}
 	return c.News(ctx, s)

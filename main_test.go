@@ -215,6 +215,33 @@ func TestReadingAFileSubscribes(t *testing.T) {
 	want(t, "reading is not declaring", c, s, 2, core.ToolIntent)
 }
 
+// A file edited again and again is one fact: the space does not grow, and others
+// hear about it again only if it changed since.
+func TestSameFileAgain(t *testing.T) {
+	t.Parallel()
+	da, db := worktrees(t)
+	a, b := actor{t, "session-a", da}, actor{t, "session-b", db}
+	b.event("PostToolUse", "Read", edit(db, "auth/x.go"))
+	for range 2 {
+		for range 5 {
+			a.event("PostToolUse", "Edit", edit(da, "auth/token.go"))
+		}
+		c, s := b.event("PostToolUse", "Bash", nil)
+		want(t, "b hears", c, s, 0, "auth/token.go")
+		if n := strings.Count(s, "a modifié"); n != 1 {
+			t.Errorf("told %d times: %q", n, s)
+		}
+	}
+	w, err := openWorkspace(t.Context(), da)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, _, err := w.core.Space.Since(t.Context(), ts.Pattern{"modif", ts.Any, ts.Any, ts.Any, ts.Any, ts.Any}, "")
+	if err != nil || len(found) != 1 {
+		t.Errorf("%v %v", found, err)
+	}
+}
+
 // Many modified files are cut short, but never hide what sessions say.
 func TestModifsDoNotHideADecision(t *testing.T) {
 	t.Parallel()

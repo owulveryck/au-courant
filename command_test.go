@@ -102,6 +102,10 @@ func TestLsCommand(t *testing.T) {
 	if said := run(0, "ls", "note", "4"); said != "" {
 		t.Errorf("nothing matches: %q", said)
 	}
+	if err := os.WriteFile(space, []byte("damaged\n"+log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	has(t, run(0, "ls"), "ten percent off", "1 ligne(s) illisible(s)")
 }
 
 func TestEvalCommand(t *testing.T) {

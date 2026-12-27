@@ -62,7 +62,7 @@ Les **nouveautés** sont les tuples des autres sessions, sur les sujets auxquels
 | `au-courant subject open NOM DESCRIPTION` | Ouvre un sujet |
 | `au-courant subject close NOM` | Ferme un sujet ouvert ainsi ; ce qui en a été dit reste |
 | `au-courant eval DOSSIER` | Mesure le classifieur sur `subjects.json` et `exchanges.jsonl` |
-| `au-courant ls` | Affiche ce que les sessions ont dit et fait |
+| `au-courant ls` | Affiche ce que les sessions ont dit et fait, et signale les lignes illisibles de l'espace, qui sont ignorées |
 | `au-courant ls décision '?' '?' auth '?' '?'` | Affiche les tuples qui correspondent |
 
 Un motif a autant de champs que le tuple. `'?'` accepte toute valeur ; gardez les guillemets, le shell interprète le `?`.
