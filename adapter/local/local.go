@@ -6,14 +6,17 @@ package local
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -27,6 +30,10 @@ const poll = 50 * time.Millisecond
 type Space struct {
 	path  string
 	slack int // useless lines always tolerated; if negative, none ever is
+
+	mu   sync.Mutex
+	seen *content    // what has been read so far...
+	of   os.FileInfo // ...of this file
 }
 
 const slack = 200
@@ -41,7 +48,7 @@ func Open(path string) (*Space, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	return &Space{path, slack}, nil
+	return &Space{path: path, slack: slack}, nil
 }
 
 // content is what the file holds.
@@ -49,7 +56,8 @@ type content struct {
 	lines   [][]byte // all of them, as they are
 	entries []entry  // of each line; a damaged one is empty
 	gone    map[int]bool
-	last    int   // the last seq given
+	last    int   // the last seq that was read
+	unsure  int   // damaged lines since then
 	end     int64 // where the next line goes
 	damaged int
 }
@@ -64,35 +72,65 @@ func (c *content) present() []entry {
 	return all
 }
 
-func readAll(file io.Reader) (*content, error) {
-	c := &content{gone: map[int]bool{}}
-	unsure := 0 // damaged lines since the last seq that was read
-	for r := bufio.NewReader(file); ; {
+// given returns the last seq given. A damaged line may have given one, which
+// must not be given twice: whoever has seen the first tuple would never see the
+// second.
+func (c *content) given() int { return c.last + c.unsure }
+
+// load returns what the file holds. It is the same file nearly every time, with
+// a few more lines: only those are read. The file must be locked.
+func (s *Space) load(file *os.File) (*content, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if s.seen == nil || !os.SameFile(s.of, info) || !s.seen.begins(file) {
+		s.seen, s.of = &content{gone: map[int]bool{}}, info
+	}
+	c := s.seen
+	if err := c.read(io.NewSectionReader(file, c.end, math.MaxInt64-c.end)); err != nil {
+		s.seen = nil
+		return nil, err
+	}
+	return c, nil
+}
+
+// begins tells whether the last line read is still where it was.
+func (c *content) begins(file io.ReaderAt) bool {
+	if len(c.lines) == 0 {
+		return true
+	}
+	last := c.lines[len(c.lines)-1]
+	now := make([]byte, len(last))
+	_, err := file.ReadAt(now, c.end-int64(len(last)))
+	return (err == nil || errors.Is(err, io.EOF)) && bytes.Equal(now, last)
+}
+
+// read adds the lines that follow.
+func (c *content) read(more io.Reader) error {
+	for r := bufio.NewReader(more); ; {
 		line, err := r.ReadBytes('\n')
 		if errors.Is(err, io.EOF) {
-			// Each may have given a seq, which must not be given twice: whoever
-			// has seen the first tuple would never see the second.
-			c.last += unsure
-			return c, nil // a line cut short by a crash is overwritten
+			return nil // a line cut short by a crash is overwritten
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
 		c.end += int64(len(line))
 		var e entry
 		err = json.Unmarshal(line, &e)
 		const most = 1 << 53
 		switch {
-		case err == nil && e.Gone > 0 && e.Gone <= c.last:
+		case err == nil && e.Gone > 0 && e.Gone <= c.given():
 			c.gone[e.Gone] = true
 		case err == nil && e.Gone == 0 && e.Seq > c.last && e.Seq < most:
-			c.last, unsure = e.Seq, 0
+			c.last, c.unsure = e.Seq, 0
 		case err == nil && e.Gone == 0 && e.Seq == c.last && e.Seq > 0 && len(e.Tuple) == 0:
-			unsure = 0 // the last one given, after a rewriting
+			c.unsure = 0 // the last one given, after a rewriting
 		default: // better to lose a line than to silence everybody
 			e = entry{}
 			c.damaged++
-			unsure++
+			c.unsure++
 		}
 		c.lines, c.entries = append(c.lines, line), append(c.entries, e)
 	}
@@ -132,17 +170,19 @@ func (s *Space) open() (*os.File, error) {
 // update gives f the tuples present and the last seq, under an exclusive lock,
 // and appends the entry it returns, if any.
 func (s *Space) update(f func(present []entry, last int) *entry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	file, err := s.open()
 	if err != nil {
 		return err
 	}
 	defer file.Close() // also releases the lock
-	c, err := readAll(file)
+	c, err := s.load(file)
 	if err != nil {
 		return err
 	}
 	present := c.present()
-	e := f(present, c.last)
+	e := f(present, c.given())
 	if e == nil {
 		return nil
 	}
@@ -184,7 +224,7 @@ func (s *Space) rewrite(c *content) error {
 			w.Write(c.lines[i])
 		}
 	}
-	fmt.Fprintf(w, "{\"seq\":%d}\n", c.last)
+	fmt.Fprintf(w, "{\"seq\":%d}\n", c.given())
 	if err := errors.Join(w.Flush(), tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
@@ -193,12 +233,14 @@ func (s *Space) rewrite(c *content) error {
 
 // Damaged returns the number of lines that cannot be read, and are ignored.
 func (s *Space) Damaged() (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	file, err := s.open()
 	if err != nil {
 		return 0, err
 	}
 	defer file.Close()
-	c, err := readAll(file)
+	c, err := s.load(file)
 	if err != nil {
 		return 0, err
 	}

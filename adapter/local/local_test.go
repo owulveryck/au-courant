@@ -158,6 +158,41 @@ func TestDamagedLineSparesTheOthers(t *testing.T) {
 	}
 }
 
+// A handle remembers what it has read, but not of a file that was started again.
+func TestFileStartedAgain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "space.jsonl")
+	s, _ := Open(path)
+	is := func(step string, want int) {
+		t.Helper()
+		if got, _, err := s.Since(t.Context(), ts.Pattern{ts.String}, ""); err != nil || len(got) != want {
+			t.Errorf("%s: %v %v", step, got, err)
+		}
+	}
+	out := func(s *Space, words ...string) {
+		t.Helper()
+		for _, w := range words {
+			if err := s.Out(t.Context(), ts.Tuple{w}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	out(s, "a", "b", "c")
+	is("three", 3)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	is("removed", 0)
+	other, _ := Open(path)
+	out(other, "d", "e")
+	is("by another", 2)
+	if err := os.Truncate(path, 0); err != nil { // the same file, emptied
+		t.Fatal(err)
+	}
+	is("emptied", 0)
+	out(other, "a longer word than before", "g", "h")
+	is("and longer", 3)
+}
+
 // Whatever the file holds, what is published in it is found, by those who
 // start from the beginning and by those who were up to date.
 func FuzzDamagedFile(f *testing.F) {

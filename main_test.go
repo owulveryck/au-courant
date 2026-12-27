@@ -215,6 +215,34 @@ func TestReadingAFileSubscribes(t *testing.T) {
 	want(t, "reading is not declaring", c, s, 2, core.ToolIntent)
 }
 
+// The branch is read without asking Git: it must say the same.
+func TestBranch(t *testing.T) {
+	t.Parallel()
+	da, db := worktrees(t)
+	is := func(dir, branch string) {
+		t.Helper()
+		w, err := openWorkspace(t.Context(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w.branch != branch {
+			t.Errorf("%q, want %q", w.branch, branch)
+		}
+	}
+	is(da, "work-a")
+	is(db, "work-b")
+	git(t, db, "switch", "-q", "-c", "feat/été")
+	is(db, "feat/été")
+	git(t, db, "switch", "-q", "--detach")
+	is(db, "")
+	empty := t.TempDir()
+	git(t, empty, "init", "-q", "-b", "unborn")
+	is(empty, "unborn")
+	if other := t.TempDir(); exec.Command("git", "init", "-q", "-b", "elsewhere", "--ref-format=reftable", other).Run() == nil {
+		is(other, "elsewhere")
+	}
+}
+
 // A file edited again and again is one fact: the space does not grow, and others
 // hear about it again only if it changed since.
 func TestSameFileAgain(t *testing.T) {

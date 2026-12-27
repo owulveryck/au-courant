@@ -74,9 +74,11 @@ func (s Session) subscriptions(ctx context.Context, space ts.Space) ([]string, e
 func (s Session) others(ctx context.Context, space ts.Space, c ts.Cursor, subjects []string) ([]ts.Tuple, ts.Cursor, error) {
 	all, next, err := space.Since(ctx, Everything, c)
 	unseen := map[string]bool{} // decisions the session has never been shown
-	for _, t := range all {
-		if t[fKind] == decision && t[fSession] != s.ID {
-			unseen[ref(t)] = true
+	if slices.ContainsFunc(all, func(t ts.Tuple) bool { return t[fKind] == replacement }) {
+		for _, t := range all {
+			if t[fKind] == decision && t[fSession] != s.ID {
+				unseen[ref(t)] = true
+			}
 		}
 	}
 	return slices.DeleteFunc(InForce(all), func(t ts.Tuple) bool {
@@ -108,6 +110,9 @@ func InForce(tuples []ts.Tuple) []ts.Tuple {
 			old, _ := replaced(t)
 			gone[old] = true
 		}
+	}
+	if len(gone) == 0 {
+		return tuples
 	}
 	return slices.DeleteFunc(tuples, func(t ts.Tuple) bool { return t[fKind] == decision && gone[ref(t)] })
 }

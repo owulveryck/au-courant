@@ -72,10 +72,14 @@ func locate(ctx context.Context, dir string) (*workspace, string, error) {
 		out, err := cmd.Output()
 		return strings.TrimSpace(string(out)), err
 	}
-	if out, err := git("rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"); err == nil {
-		root, common, _ := strings.Cut(out, "\n")
-		branch, _ := git("symbolic-ref", "--short", "HEAD") // none if detached
-		return &workspace{root: root, branch: branch}, filepath.Join(common, "au-courant"), nil
+	if out, err := git("rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--git-dir"); err == nil {
+		if at := strings.Split(out, "\n"); len(at) == 3 {
+			branch, ok := branchIn(at[2])
+			if !ok {
+				branch, _ = git("symbolic-ref", "--short", "HEAD") // none if detached
+			}
+			return &workspace{root: at[0], branch: branch}, filepath.Join(at[1], "au-courant"), nil
+		}
 	}
 	root, err := filepath.Abs(dir)
 	if err != nil {
@@ -89,6 +93,14 @@ func locate(ctx context.Context, dir string) (*workspace, string, error) {
 			return nil, "", fmt.Errorf("%s n'est ni dans un dépôt Git, ni sous un dossier avec %s", dir, configName)
 		}
 	}
+}
+
+// branchIn reads the current branch where Git usually writes it, which is faster
+// than asking: this runs at every action. If in doubt, ask.
+func branchIn(gitDir string) (string, bool) {
+	b, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	branch, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "ref: refs/heads/")
+	return branch, err == nil && ok && branch != ".invalid" // written so if refs are elsewhere
 }
 
 // subjectOf returns the first subject that covers a file, or "".
