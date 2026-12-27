@@ -36,7 +36,9 @@ git clone https://github.com/owulveryck/au-courant && cd au-courant
 make demo
 ```
 
-It takes about a minute, and needs Go, tmux, and Claude Code signed in: the calls count towards your usage. What Alice and Bob say is written in advance; what the agents answer is not. Everything runs in a temporary folder, erased when you press `q`; Claude Code keeps its usual history of both sessions.
+It takes about a minute, and needs Go, tmux, and Claude Code signed in: the calls count towards your usage. Claude Code first asks whether to trust the temporary folder: choose *Yes* in Alice's pane. The demo then types what Alice and Bob say; what the agents answer is not written in advance. Afterwards, carry on with either of them yourself.
+
+`Ctrl-q` quits and erases the folder. Claude Code keeps its usual history of both sessions, and remembers that the folder was trusted. `make demo-auto` does the same without the interface: nothing to accept, and every hook shown.
 
 **Install it:**
 

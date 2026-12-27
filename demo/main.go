@@ -1,10 +1,15 @@
 // Command demo plays Alice and Bob live in tmux: two real Claude Code sessions,
 // side by side, and the classifier and the tuple space below. Only what Alice
 // and Bob say is written in advance. Everything happens in a temporary folder.
+//
+// The sessions are those anyone would open, and their lines are typed for them.
+// With DEMO_AUTO=1, they have no interface and need nobody: this program shows
+// what they say, and what the hooks tell them.
 package main
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -16,8 +21,10 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -34,6 +41,7 @@ type scene struct {
 	lines                       []line
 	classifier, list, space, no string
 	yes, form, end, quit        string
+	hook, wait, trust, asks     string
 }
 
 var scenes = map[string]scene{
@@ -52,7 +60,8 @@ var scenes = map[string]scene{
 			{"Bob", "Good. Give me the final version of the message."},
 		},
 		classifier: "CLASSIFIER", list: "picks from a closed list", space: "TUPLE SPACE", yes: "yes", no: "no",
-		form: "form", end: "The end.", quit: "q: quit",
+		form: "form", end: "The end.", quit: "Ctrl-q: quit",
+		hook: "LAST HOOK", asks: "Claude Code is asking something in the pane of %s: answer it, and the demo goes on.", wait: "Waiting for Alice's session...", trust: "If Claude Code asks whether to trust the temporary folder, choose Yes in Alice's pane: down arrow, then Enter.",
 	},
 	"fr": {
 		subjects: []core.Subject{
@@ -69,7 +78,8 @@ var scenes = map[string]scene{
 			{"Bob", "Bien. Donne-moi la version finale du message."},
 		},
 		classifier: "CLASSIFIEUR", list: "choisit dans une liste fermée", space: "ESPACE DE TUPLES", yes: "oui", no: "non",
-		form: "formulaire", end: "Fin.", quit: "q : quitter",
+		form: "formulaire", end: "Fin.", quit: "Ctrl-q : quitter",
+		hook: "DERNIER HOOK", asks: "Claude Code pose une question dans le panneau de %s : répondez, et la démo continue.", wait: "En attente de la session d'Alice...", trust: "Si Claude Code demande s'il peut faire confiance au dossier temporaire, choisissez Yes dans le panneau d'Alice : flèche bas, puis Entrée.",
 	},
 }
 
@@ -83,6 +93,7 @@ var (
 	dir   = os.Getenv("DEMO_DIR")
 	lang  = os.Getenv("DEMO_LANG")
 	model = os.Getenv("DEMO_MODEL")
+	auto  = os.Getenv("DEMO_AUTO") == "1"
 )
 
 func main() {
@@ -99,10 +110,19 @@ func main() {
 		case "":
 			err = stage(play)
 		case "Alice", "Bob":
-			err = act(play, role)
+			if auto {
+				err = act(play, role)
+			} else {
+				err = open(play, role)
+			}
+		case "hook":
+			os.Exit(relay())
 		case "classify":
 			err = classify()
 		case "watch":
+			if !auto {
+				go direct(play)
+			}
 			err = watch(play)
 		default:
 			err = fmt.Errorf("unknown role %q", role)
@@ -142,7 +162,11 @@ func stage(play scene) (err error) {
 			return fmt.Errorf("%w: %s", err, out)
 		}
 	}
-	hook := []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "au-courant hook", "timeout": 15}}}}
+	command := "demo hook"
+	if auto {
+		command = "au-courant hook"
+	}
+	hook := []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command, "timeout": 15}}}}
 	hooks := map[string]any{}
 	for _, event := range []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Stop", "SessionEnd"} {
 		hooks[event] = hook
@@ -178,7 +202,7 @@ func stage(play scene) (err error) {
 		"set", "-g", "mouse", "on", ";", "set", "-g", "default-terminal", "screen-256color", ";",
 		"set", "-g", "status-left-length", "20", ";", "set", "-g", "status-left", " au-courant ", ";", "set", "-g", "status-right", " "+play.quit+" ", ";",
 		"set", "-g", "window-status-current-format", "", ";",
-		"bind", "-n", "q", "kill-server", ";",
+		"bind", "-n", "C-q", "kill-server", ";",
 		"split-window", "-v", "-l", "15", "demo watch", ";",
 		"select-pane", "-t", "0", ";", "split-window", "-h", "demo Bob", ";", "select-pane", "-t", "0")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -205,12 +229,198 @@ func named(s string) string {
 	return s
 }
 
-// act runs one Claude Code session and gives it the lines of who, in turn.
-func act(play scene, who string) error {
-	cmd := exec.Command("claude", "-p", "--model", model, "--session-id", os.Getenv("DEMO_ID_"+who),
-		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-hook-events",
+// session is Claude Code with au-courant, and nothing of the user's own settings.
+func session(play scene, who string, more ...string) *exec.Cmd {
+	return exec.Command("claude", append(more, "--model", model, "--session-id", os.Getenv("DEMO_ID_"+who),
 		"--setting-sources", "project", "--strict-mcp-config", "--mcp-config", ".mcp.json",
-		"--tools", "", "--allowedTools", "mcp__au-courant", "--append-system-prompt", play.style)
+		"--tools", "", "--allowedTools", "mcp__au-courant", "--append-system-prompt", play.style)...)
+}
+
+// open runs Claude Code as anyone would. Bob comes second, so that the
+// temporary folder is only to be trusted once.
+func open(play scene, who string) error {
+	if who == "Bob" {
+		fmt.Println(play.wait + "\n\n" + wrap(play.trust))
+		for len(trace("Alice", "SessionStart")) == 0 {
+			time.Sleep(200 * time.Millisecond)
+		}
+		time.Sleep(time.Second) // for the trust to be saved
+		fmt.Print("\x1b[H\x1b[2J")
+	}
+	cmd := session(play, who, "--permission-mode", "manual") // auto mode comes with questions of its own
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	err := cmd.Run()
+	if len(trace(who, "SessionStart")) == 0 { // the folder was not trusted: no demo
+		exec.Command("tmux", "kill-server").Run()
+	}
+	return err
+}
+
+type hooked struct {
+	Who, Event, Said string
+	Held             bool
+}
+
+func hooks() string { return filepath.Join(dir, "hooks.jsonl") }
+
+// relay is "au-courant hook", unchanged, plus a trace of what it said.
+func relay() int {
+	in, _ := io.ReadAll(os.Stdin)
+	var out, errs bytes.Buffer
+	cmd := exec.Command("au-courant", "hook")
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(in), &out, &errs
+	err := cmd.Run()
+	os.Stdout.Write(out.Bytes())
+	os.Stderr.Write(errs.Bytes())
+	code := cmd.ProcessState.ExitCode()
+	if err != nil && code <= 0 {
+		code = 1
+	}
+	var e struct {
+		ID    string `json:"session_id"`
+		Event string `json:"hook_event_name"`
+	}
+	json.Unmarshal(in, &e)
+	record(hooks(), hooked{named(e.ID), e.Event, said(code, out.Bytes(), errs.String()), code == 2})
+	return code
+}
+
+// said is what a hook tells the model, or the person.
+func said(code int, out []byte, errs string) string {
+	if code != 0 {
+		return strings.TrimSpace(named(errs))
+	}
+	var o struct {
+		Person string `json:"systemMessage"`
+		H      struct {
+			Text string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	json.Unmarshal(out, &o)
+	return strings.TrimSpace(named(o.H.Text + o.Person))
+}
+
+// trace returns the hooks of who for event; empty strings stand for all.
+func trace(who, event string) []hooked {
+	return slices.DeleteFunc(read[hooked](hooks()), func(h hooked) bool {
+		return who != "" && h.Who != who || event != "" && h.Event != event
+	})
+}
+
+func record(name string, v any) {
+	if f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+		defer f.Close()
+		json.NewEncoder(f).Encode(v)
+	}
+}
+
+func read[T any](name string) (all []T) {
+	b, _ := os.ReadFile(name)
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var v T
+		if json.Unmarshal([]byte(l), &v) == nil {
+			all = append(all, v)
+		}
+	}
+	return all
+}
+
+// direct types the lines of the scene in the panes, each when the previous
+// answer is over. The hooks tell when a session is ready, and when it is done.
+func direct(play scene) {
+	until := func(patience time.Duration, ok func() bool) bool {
+		for start := time.Now(); !ok(); time.Sleep(200 * time.Millisecond) {
+			if patience > 0 && time.Since(start) > patience {
+				return false
+			}
+		}
+		return true
+	}
+	ended := func(who string) int {
+		return len(slices.DeleteFunc(trace(who, "Stop"), func(h hooked) bool { return h.Held }))
+	}
+	panes := map[string]string{"Alice": "0", "Bob": "1"}
+	for _, who := range []string{"Alice", "Bob"} {
+		started := func() bool { return len(trace(who, "SessionStart")) > 0 }
+		if !until(5*time.Second, started) {
+			notice.Store(fmt.Sprintf(play.asks, who))
+			until(0, started)
+			notice.Store("")
+		}
+	}
+	for _, l := range play.lines {
+		pane := panes[l.who]
+		press := func(args ...string) {
+			exec.Command("tmux", append([]string{"send-keys", "-t", pane}, args...)...).Run()
+		}
+		// A key pressed blindly could answer a question meant for the person:
+		// nothing is typed unless the screen shows the prompt, and only it.
+		prompt := func() (string, bool) {
+			out, err := exec.Command("tmux", "capture-pane", "-p", "-t", pane).Output()
+			if err != nil {
+				return "", false
+			}
+			return typed(string(out))
+		}
+		free := func() bool { _, ok := prompt(); return ok }
+		wait := func() {
+			if !until(3*time.Second, free) {
+				notice.Store(fmt.Sprintf(play.asks, l.who))
+				until(0, free)
+				notice.Store("")
+			}
+		}
+		exec.Command("tmux", "select-pane", "-t", pane).Run()
+		time.Sleep(1500 * time.Millisecond) // for the interface to be drawn, and the answer read
+		asked, answered := len(trace(l.who, "UserPromptSubmit")), ended(l.who)
+		for _, word := range strings.SplitAfter(l.says, " ") {
+			wait()
+			press("-l", "--", word)
+			time.Sleep(50 * time.Millisecond)
+		}
+		sent := func() bool { return len(trace(l.who, "UserPromptSubmit")) > asked }
+		for !sent() {
+			// Enter may come before the interface has taken it all in.
+			time.Sleep(500 * time.Millisecond)
+			if text, ok := prompt(); ok && text == squeeze(l.says) {
+				press("Enter")
+				until(15*time.Second, sent)
+			}
+		}
+		until(0, func() bool { return ended(l.who) > answered })
+	}
+}
+
+var notice atomic.Value // what the person has to do for the demo to go on
+
+// typed returns what is in the prompt of Claude Code, without spaces, and
+// whether the prompt is all there is to answer. In doubt, it is not.
+func typed(screen string) (string, bool) {
+	for _, dialog := range []string{"esc to cancel", "enter to confirm", "to navigate", "to select"} {
+		if strings.Contains(strings.ToLower(screen), dialog) {
+			return "", false
+		}
+	}
+	rule := func(l string) bool { return strings.HasPrefix(strings.TrimSpace(l), "────") }
+	lines := strings.Split(screen, "\n")
+	for i := len(lines) - 1; i > 0; i-- {
+		if !strings.HasPrefix(lines[i], "❯") || !rule(lines[i-1]) {
+			continue
+		}
+		for j := i + 1; j < len(lines); j++ {
+			if rule(lines[j]) {
+				return squeeze(strings.TrimPrefix(strings.Join(lines[i:j], ""), "❯")), true
+			}
+		}
+	}
+	return "", false
+}
+
+func squeeze(s string) string { return strings.Join(strings.Fields(s), "") }
+
+// act runs one Claude Code session without interface and gives it the lines of who, in turn.
+func act(play scene, who string) error {
+	cmd := session(play, who, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-hook-events")
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -320,19 +530,8 @@ func turn(play scene, events *bufio.Reader) error {
 				}
 			}
 		case e.Subtype == "hook_response" && e.Event != "SessionStart":
-			said := e.Stderr
-			if e.Exit == 0 {
-				var o struct {
-					Person string `json:"systemMessage"`
-					H      struct {
-						Text string `json:"additionalContext"`
-					} `json:"hookSpecificOutput"`
-				}
-				json.Unmarshal([]byte(e.Stdout), &o)
-				said = o.H.Text + o.Person
-			}
-			if said = strings.TrimSpace(named(said)); said != "" {
-				fmt.Printf("\n%s%s▸ hook %s%s\n%s%s%s\n", bold, amber, e.Event, reset, amber, wrap(said), reset)
+			if text := said(e.Exit, []byte(e.Stdout), e.Stderr); text != "" {
+				fmt.Printf("\n%s%s▸ hook %s%s\n%s%s%s\n", bold, amber, e.Event, reset, amber, wrap(text), reset)
 			}
 		}
 	}
@@ -389,10 +588,7 @@ func classify() error {
 	if err != nil {
 		return err
 	}
-	if f, err := os.OpenFile(verdicts(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-		json.NewEncoder(f).Encode(judged{in.Exchange.User, in.Exchange.Assistant != "", v})
-		f.Close()
-	}
+	record(verdicts(), judged{in.Exchange.User, in.Exchange.Assistant != "", v})
 	return json.NewEncoder(os.Stdout).Encode(v)
 }
 
@@ -405,15 +601,7 @@ func watch(play scene) error {
 	fmt.Print("\x1b[?25l")
 	shown := ""
 	for ; ; time.Sleep(300 * time.Millisecond) {
-		var last []judged
-		if b, err := os.ReadFile(verdicts()); err == nil {
-			for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-				var j judged
-				if json.Unmarshal([]byte(l), &j) == nil {
-					last = append(last, j)
-				}
-			}
-		}
+		last := read[judged](verdicts())
 		var b strings.Builder
 		fmt.Fprintf(&b, "%s%s%s%s  %s : ", bold, blue, play.classifier, reset, play.list)
 		chosen := ""
@@ -442,12 +630,21 @@ func watch(play scene) error {
 		if err != nil {
 			return err
 		}
-		for _, t := range tuples[max(0, len(tuples)-7):] {
+		for _, t := range tuples[max(0, len(tuples)-5):] {
 			color := ""
 			if t[0] == "décision" {
 				color = bold + amber
 			}
 			fmt.Fprintf(&b, "  %s%s%s\n", color, cut(named(t[:5].String()), 170), reset)
+		}
+		spoke := slices.DeleteFunc(trace("", ""), func(h hooked) bool { return h.Said == "" || h.Event == "SessionStart" })
+		if len(spoke) > 0 {
+			h := spoke[len(spoke)-1]
+			lines := strings.Split(h.Said, "\n")
+			fmt.Fprintf(&b, "\n%s%s%s%s  %s → %s : %s\n", bold, amber, play.hook, reset, h.Event, h.Who, cut(lines[len(lines)-1], 130))
+		}
+		if ask, _ := notice.Load().(string); ask != "" {
+			fmt.Fprintf(&b, "\n%s %s %s\n", white, ask, reset)
 		}
 		if b.String() != shown {
 			shown = b.String()

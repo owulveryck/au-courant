@@ -36,7 +36,9 @@ git clone https://github.com/owulveryck/au-courant && cd au-courant
 make demo DEMO_LANG=fr
 ```
 
-Il faut environ une minute, et Go, tmux et Claude Code connecté : les appels comptent dans votre usage. Ce que disent Alice et Bob est écrit d'avance ; ce que répondent les agents ne l'est pas. Tout se passe dans un dossier temporaire, effacé quand vous appuyez sur `q` ; Claude Code garde son historique habituel des deux sessions.
+Il faut environ une minute, et Go, tmux et Claude Code connecté : les appels comptent dans votre usage. Claude Code demande d'abord s'il peut faire confiance au dossier temporaire : choisissez *Yes* dans le panneau d'Alice. La démo tape ensuite ce que disent Alice et Bob ; ce que répondent les agents n'est pas écrit d'avance. Vous pouvez ensuite continuer vous-même avec l'un ou l'autre.
+
+`Ctrl-q` quitte et efface le dossier. Claude Code garde son historique habituel des deux sessions, et se souvient que le dossier était de confiance. `make demo-auto` fait la même chose sans l'interface : rien à accepter, et tous les hooks affichés.
 
 **L'installer :**
 
