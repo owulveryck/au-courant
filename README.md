@@ -1,88 +1,70 @@
 # au-courant
 
-**Français** · [English](README.en.md)
+**English** · [Français](README.fr.md)
 
-Tenir les sessions de vos agents au courant de ce que font les autres : ce que l'une décide, les autres l'apprennent à temps. Pour du code, ou pour toute autre conversation de travail.
+**Alice decides. Bob's agent knows. Nobody had to tell it.**
 
-> Prototype. L'espace fourni est un fichier local jetable : il relie les sessions d'une seule machine.
+Your AI agents each work in their own bubble. What one session decides, the others find out at the PR, once the work is done. `au-courant` carries decisions from one session to the others while they can still use them, for code or any other working conversation.
 
-## Le problème
+![Animation. Alice talks about authentication; the classifier picks this subject from a closed list and code records it in the tuple space. Bob talks about the same subject, and Bob's agent writes a welcome message that asks for a password. Alice decides: GitHub account, no password. The classifier answers "impact: yes", Alice's agent fills in a form whose subject comes from the same list, and code publishes the decision. At Bob's next message, a hook passes it to Bob's agent, which corrects the welcome message.](docs/assets/conversation.en.svg)
 
-Un agent ne raisonne que sur ce qu'il a sous les yeux : son **contexte**. Et chaque session a le sien, fermé aux autres.
+*A made-up scene: authentication does not exist in au-courant yet.*
 
-Dans une équipe où chacun travaille avec un ou plusieurs agents, cela donne :
+- **Nothing to remember.** Hooks do the listening and the telling, at every message and every action.
+- **No noise.** A session only hears about the subjects it is working on.
+- **No free-for-all.** The model never writes to the shared space: it picks from a closed list or fills in a form, and code does the rest.
 
-- Une décision prise dans une session (un format, un nom, une interface) reste dans sa conversation.
-- Les autres sessions continuent sur une information périmée, sans aucun moyen de s'en douter. C'est vrai aussi entre deux sessions d'une même personne.
-- On s'en aperçoit trop tard : à la PR, ou en réunion, une fois le travail fait.
+> **Prototype.** The space provided is a local file: it links the sessions of a single machine. Messages shown to the agent are in French.
 
-Demander aux agents de « penser à prévenir les autres » ne suffit pas : il suffit d'un oubli. Et tout partager ne marche pas non plus : un contexte rempli de bruit ne sert plus à rien.
+## Does it work?
 
-Un exemple avec du code, sans puis avec le projet :
+Bob is planning a release for 12 January. In another session, Alice moves it to 16 March. Bob then asks for the details of the last week.
 
-![Animation. Sans au-courant : l'agent d'Alice renomme Lookup en Parse, celui de Bob l'ignore et appelle Lookup ; une fois les branches réunies, le code ne compile pas. Avec au-courant : la décision est publiée dans un espace partagé, un hook la montre à l'agent de Bob avant qu'il écrive, il appelle Parse, et le code compile.](docs/assets/principe.fr.svg)
-
-## Pourquoi ce serait une solution
-
-Il faut faire passer **la bonne information, dans le bon contexte, au bon moment** :
-
-| Question | Réponse |
+| | Bob's agent plans for |
 |---|---|
-| Qu'est-ce qui **sort** du contexte d'une session ? | Les sujets qu'elle traite, ses intentions, ses décisions, les fichiers suivis qu'elle modifie |
-| Qu'est-ce qui **entre** dans celui des autres ? | Seulement ce qui touche les sujets dont elles parlent |
-| **Quand ?** | Au message suivant ou à l'action suivante de l'agent |
+| Without au-courant (1 run) | 12 January |
+| **With au-courant (3 runs out of 3)** | **16 March, explaining why** |
 
-L'idée vient de [Linda](https://blog.owulveryck.info/2017/02/03/linda-31yo-with-5-starving-philosophers....html), un langage de coordination des années 1980. Les participants ne s'envoient pas de messages : ils publient des *tuples* dans un espace commun, et chacun y trouve ce qui le concerne. Personne n'a besoin de savoir qui prévenir, ni d'être là au même moment.
+Encouraging, not conclusive: few runs, on a case built for the occasion. [Read the trials](docs/en/explanation/first-trial.md), including what they do not show.
 
-## Comment ça marche
+## Try it
 
-![Animation. Alice parle du lancement avec son agent ; le classifieur reconnaît le sujet et un hook l'inscrit dans l'espace de tuples. Bob parle du même sujet : son agent apprend qu'Alice travaille dessus. Alice décide de sortir en mars ; le classifieur signale une annonce, l'agent d'Alice l'écrit et le hook la publie. Au message suivant de Bob, le hook transmet la décision à son agent, qui recale le planning.](docs/assets/conversation.fr.svg)
+You need Go, and Claude Code for real sessions.
 
-Le travail est partagé entre ce qui doit être **sûr** et ce qui demande de **comprendre** :
+```sh
+git clone https://github.com/owulveryck/au-courant && cd au-courant
+go install .
+```
 
-| Étape | Qui | Déterministe ? |
+- [**Getting started**](docs/en/tutorial/getting-started.md): play both sessions yourself in a terminal, without starting any agent.
+- [**Install in a repository**](docs/en/how-to/install-in-a-repository.md): three small files, then talk to Claude Code as usual.
+
+## How it works
+
+Sessions do not message each other. They publish *tuples* in a shared space, and each finds there what concerns it. The idea comes from [Linda](https://blog.owulveryck.info/2017/02/03/linda-31yo-with-5-starving-philosophers....html), a coordination language from the 1980s.
+
+| Step | Who | Deterministic? |
 |---|---|---|
-| Déclencher chaque étape au bon moment | Un **hook** | Oui |
-| Reconnaître le sujet, repérer une décision | Le **classifieur** : un petit modèle rapide, qui choisit dans une liste fermée | Non, mais mesurable |
-| Écrire l'annonce en une phrase | L'**agent**, à travers un formulaire | Non |
-| Vérifier la forme, ajouter la session et l'heure, publier | Le **cœur** | Oui |
-| Trouver qui prévenir : même sujet, à l'identique | L'**espace** et le cœur | Oui |
-| En tirer les conséquences | L'**agent** d'en face | Non : c'est la sémantique |
+| Act at the right moment | A **hook** | Yes |
+| Recognise the subject, spot a decision | The **classifier**, from a closed list | Depends on the classifier; always measurable |
+| Write the announcement in one sentence | The **agent**, through a form | No |
+| Check, sign, date and publish it | The **core** | Yes |
+| Find whom to tell: same subject, exactly | The **space** and the core | Yes |
+| Draw the consequences | The **agent** on the other side | No |
 
-> **Le LLM n'écrit jamais de tuple.** Il choisit dans une liste ou remplit un formulaire, et le code fait le reste.
+**The classifier is a role, not a technique.** It can be a small "System 1" model, which reacts without reasoning, or a deterministic computation: keywords, cosine similarity. Claude Haiku is provided; on 56 invented exchanges, it found 48 subjects out of 51 and 24 announcements out of 25, with no false alert. Any program can replace it: [which one to choose](docs/en/how-to/plug-in-an-adapter.md#which-one-to-choose).
 
-Pour du code, le classifieur n'est pas nécessaire : un sujet peut avoir des chemins, et le fichier édité suffit à le reconnaître. Un hook retient alors la première édition jusqu'à ce que l'agent ait dit ce qu'il va faire.
+**For code, you can do without it.** A subject may have paths: the file being edited is enough to recognise it, and the first edit is held back until the agent has said what it is going to do.
 
-Le détail est dans [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md).
+## Make it yours
 
-## Architecture
+![Hexagonal architecture. In the centre, the core holds the rules. On the left, what calls it: Claude Code hooks, MCP form, au-courant command. On the right, four ports and their adapters: the space, the classifier, the subject source and the session memory.](docs/assets/architecture.en.svg)
 
-![Architecture hexagonale. Au centre, le cœur contient les règles. À gauche, ce qui l'appelle : hooks Claude Code, formulaire MCP, commande au-courant. À droite, quatre ports et leurs adaptateurs : l'espace, le classifieur, la source de sujets et la mémoire de session.](docs/assets/architecture.fr.svg)
-
-- **Le cœur** (`core/`) contient les règles : s'abonner, publier, prévenir, retenir. Il ne connaît ni Claude Code, ni Git, ni les fichiers.
-- **Les hooks** sont l'entrée. Claude Code les lance à chaque étape d'une session ; ils traduisent l'événement pour le cœur.
-- **L'espace** garde les tuples. C'est une interface ; un fichier local est fourni pour essayer.
-- **Le classifieur** juge un échange : de quels sujets parle-t-il, et faut-il l'annoncer ? Un petit modèle Claude est fourni, et n'importe quel programme peut le remplacer.
-- **La source de sujets** donne la liste. Elle peut changer à tout moment : un fichier, des sujets ouverts dans l'espace, ou un programme qui lit vos tickets.
-
-Pour brancher les vôtres : [Brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md).
-
-## Est-ce que ça marche ?
-
-**Deux conversations, sans code.** Bob prépare un planning pour le 12 janvier. Dans une autre session, Alice repousse la sortie au 16 mars. Bob demande ensuite le détail de la dernière semaine.
-
-| | L'agent de Bob planifie |
-|---|---|
-| Sans au-courant (1 essai) | Une sortie le 12 janvier |
-| Avec (3 essais sur 3) | Une sortie le 16 mars, en expliquant pourquoi |
-
-**Le classifieur**, sur 56 échanges inventés : 48 sujets retrouvés sur 51, un sujet en trop, 24 alertes toutes justifiées, une annonce manquée. Un appel prend environ 2 secondes.
-
-C'est encourageant, pas concluant : peu d'essais, sur des cas construits pour l'occasion. Voir [Les premiers essais](docs/fr/explication/premier-essai.md).
+The core knows nothing of Claude Code, Git or files. Your tickets can provide the subjects, your program can be the classifier, and your backend can link a whole team: [plug in an adapter](docs/en/how-to/plug-in-an-adapter.md).
 
 ## Documentation
 
-- **Apprendre** : [Premiers pas](docs/fr/tutoriel/premiers-pas.md)
-- **Faire** : [Installer dans un dépôt](docs/fr/guides/installer-dans-un-depot.md) · [Brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md)
-- **Consulter** : [Tuples, outils, hooks et configuration](docs/fr/reference/reference.md)
-- **Comprendre** : [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md) · [Les premiers essais](docs/fr/explication/premier-essai.md)
+- **Learn**: [Getting started](docs/en/tutorial/getting-started.md)
+- **Do**: [Install in a repository](docs/en/how-to/install-in-a-repository.md) · [Plug in an adapter](docs/en/how-to/plug-in-an-adapter.md)
+- **Look up**: [Tuples, tools, hooks and configuration](docs/en/reference/reference.md)
+- **Understand**: [Determinism and semantics](docs/en/explanation/determinism-and-semantics.md) · [The first trials](docs/en/explanation/first-trial.md)

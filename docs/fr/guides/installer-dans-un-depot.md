@@ -1,6 +1,6 @@
 # Installer dans un dépôt ou un dossier
 
-**Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.md)
+**Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.fr.md)
 
 La commande `au-courant` doit être dans le `PATH`. L'espace fourni relie les sessions d'**une seule machine**. Pour une équipe, il faut [brancher un autre espace](brancher-un-adaptateur.md).
 

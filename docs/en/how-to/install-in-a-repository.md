@@ -1,6 +1,6 @@
 # Install in a repository or a folder
 
-[Français](../../fr/guides/installer-dans-un-depot.md) · **English** · [README](../../../README.en.md)
+[Français](../../fr/guides/installer-dans-un-depot.md) · **English** · [README](../../../README.md)
 
 The `au-courant` command must be in the `PATH`. The space provided links the sessions of **a single machine**. For a team, you need to [plug in another space](plug-in-an-adapter.md).
 

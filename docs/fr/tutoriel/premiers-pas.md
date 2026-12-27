@@ -1,6 +1,6 @@
 # Premiers pas
 
-**Français** · [English](../../en/tutorial/getting-started.md) · [README](../../../README.md)
+**Français** · [English](../../en/tutorial/getting-started.md) · [README](../../../README.fr.md)
 
 Nous allons faire dialoguer deux sessions, Alice et Bob, sans lancer d'agent : nous jouerons nous-mêmes le rôle de Claude Code. Il faut Git et Go, sous Linux ou macOS.
 

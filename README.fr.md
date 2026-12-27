@@ -1,0 +1,70 @@
+# au-courant
+
+[English](README.md) · **Français**
+
+**Alice décide. L'agent de Bob le sait. Personne n'a eu à le prévenir.**
+
+Vos agents IA travaillent chacun dans leur bulle. Ce qu'une session décide, les autres le découvrent à la PR, une fois le travail fait. `au-courant` transmet les décisions d'une session aux autres tant qu'elles peuvent encore en tenir compte, pour du code ou toute autre conversation de travail.
+
+![Animation. Alice parle d'authentification ; le classifieur choisit ce sujet dans une liste fermée et le code l'inscrit dans l'espace de tuples. Bob parle du même sujet, et son agent écrit un message d'accueil qui demande un mot de passe. Alice décide : compte GitHub, pas de mot de passe. Le classifieur répond « impact : oui », l'agent d'Alice remplit un formulaire dont le sujet vient de la même liste, et le code publie la décision. Au message suivant de Bob, un hook la transmet à son agent, qui corrige le message d'accueil.](docs/assets/conversation.fr.svg)
+
+*Scène inventée : l'authentification n'existe pas encore dans au-courant.*
+
+- **Rien à retenir.** Des hooks écoutent et préviennent, à chaque message et à chaque action.
+- **Pas de bruit.** Une session n'entend parler que des sujets sur lesquels elle travaille.
+- **Pas de désordre.** Le modèle n'écrit jamais dans l'espace partagé : il choisit dans une liste fermée ou remplit un formulaire, et le code fait le reste.
+
+> **Prototype.** L'espace fourni est un fichier local : il relie les sessions d'une seule machine.
+
+## Est-ce que ça marche ?
+
+Bob prépare une sortie pour le 12 janvier. Dans une autre session, Alice la repousse au 16 mars. Bob demande ensuite le détail de la dernière semaine.
+
+| | L'agent de Bob planifie |
+|---|---|
+| Sans au-courant (1 essai) | Le 12 janvier |
+| **Avec au-courant (3 essais sur 3)** | **Le 16 mars, en expliquant pourquoi** |
+
+C'est encourageant, pas concluant : peu d'essais, sur un cas construit pour l'occasion. [Lire les essais](docs/fr/explication/premier-essai.md), y compris ce qu'ils ne montrent pas.
+
+## Essayer
+
+Il faut Go, et Claude Code pour de vraies sessions.
+
+```sh
+git clone https://github.com/owulveryck/au-courant && cd au-courant
+go install .
+```
+
+- [**Premiers pas**](docs/fr/tutoriel/premiers-pas.md) : jouez vous-même les deux sessions dans un terminal, sans lancer d'agent.
+- [**Installer dans un dépôt**](docs/fr/guides/installer-dans-un-depot.md) : trois petits fichiers, puis parlez à Claude Code comme d'habitude.
+
+## Comment ça marche
+
+Les sessions ne s'envoient pas de messages. Elles publient des *tuples* dans un espace commun, et chacune y trouve ce qui la concerne. L'idée vient de [Linda](https://blog.owulveryck.info/2017/02/03/linda-31yo-with-5-starving-philosophers....html), un langage de coordination des années 1980.
+
+| Étape | Qui | Déterministe ? |
+|---|---|---|
+| Agir au bon moment | Un **hook** | Oui |
+| Reconnaître le sujet, repérer une décision | Le **classifieur**, dans une liste fermée | Selon le classifieur ; toujours mesurable |
+| Écrire l'annonce en une phrase | L'**agent**, à travers un formulaire | Non |
+| La vérifier, la signer, la dater, la publier | Le **cœur** | Oui |
+| Trouver qui prévenir : même sujet, à l'identique | L'**espace** et le cœur | Oui |
+| En tirer les conséquences | L'**agent** d'en face | Non |
+
+**Le classifieur est un rôle, pas une technique.** Ce peut être un petit modèle « système 1 », qui réagit sans raisonner, ou un calcul déterministe : mots-clés, similarité cosinus. Claude Haiku est fourni ; sur 56 échanges inventés, il a retrouvé 48 sujets sur 51 et 24 annonces sur 25, sans fausse alerte. N'importe quel programme peut le remplacer : [lequel choisir](docs/fr/guides/brancher-un-adaptateur.md#lequel-choisir).
+
+**Pour du code, on peut s'en passer.** Un sujet peut avoir des chemins : le fichier édité suffit à le reconnaître, et la première édition est retenue jusqu'à ce que l'agent ait dit ce qu'il va faire.
+
+## L'adapter à votre équipe
+
+![Architecture hexagonale. Au centre, le cœur contient les règles. À gauche, ce qui l'appelle : hooks Claude Code, formulaire MCP, commande au-courant. À droite, quatre ports et leurs adaptateurs : l'espace, le classifieur, la source de sujets et la mémoire de session.](docs/assets/architecture.fr.svg)
+
+Le cœur ne connaît ni Claude Code, ni Git, ni les fichiers. Vos tickets peuvent fournir les sujets, votre programme servir de classifieur, et votre backend relier toute une équipe : [brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md).
+
+## Documentation
+
+- **Apprendre** : [Premiers pas](docs/fr/tutoriel/premiers-pas.md)
+- **Faire** : [Installer dans un dépôt](docs/fr/guides/installer-dans-un-depot.md) · [Brancher un adaptateur](docs/fr/guides/brancher-un-adaptateur.md)
+- **Consulter** : [Tuples, outils, hooks et configuration](docs/fr/reference/reference.md)
+- **Comprendre** : [Déterminisme et sémantique](docs/fr/explication/determinisme-et-semantique.md) · [Les premiers essais](docs/fr/explication/premier-essai.md)

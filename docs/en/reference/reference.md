@@ -1,6 +1,6 @@
 # Tuples, tools, hooks and configuration
 
-[Français](../../fr/reference/reference.md) · **English** · [README](../../../README.en.md)
+[Français](../../fr/reference/reference.md) · **English** · [README](../../../README.md)
 
 ## Tuples
 
@@ -68,7 +68,7 @@ A pattern has as many fields as the tuple. `'?'` accepts any value; keep the quo
 
 | Variable | Role |
 |---|---|
-| `AUCOURANT_CLASSIFIER` | `claude`, or a command. Absent: only files allow a subject to be recognised |
+| `AUCOURANT_CLASSIFIER` | `claude`, or a command: model or deterministic computation. Absent: only files allow a subject to be recognised |
 | `AUCOURANT_SUBJECTS` | A command that provides more subjects |
 | `AUCOURANT_SPACE` | File of the local space. By default `.git/au-courant/space.jsonl`, shared by the clone's worktrees, or `.au-courant/space.jsonl` outside Git |
 

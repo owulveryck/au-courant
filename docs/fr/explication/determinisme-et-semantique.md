@@ -1,6 +1,6 @@
 # Déterminisme et sémantique
 
-**Français** · [English](../../en/explanation/determinism-and-semantics.md) · [README](../../../README.md)
+**Français** · [English](../../en/explanation/determinism-and-semantics.md) · [README](../../../README.fr.md)
 
 Un LLM comprend ce qu'il lit, mais on ne peut pas compter sur lui pour faire la même chose à chaque fois. Un programme fait toujours la même chose, mais il ne comprend rien. Le projet consiste à placer la frontière entre les deux au bon endroit.
 
@@ -18,22 +18,24 @@ Avec une commande `publier(...)` et une consigne dans le prompt, trois choses va
 
 **La lecture.** Les nouveautés sont ajoutées au contexte. L'agent n'a pas à penser à regarder.
 
-## Deux modèles, deux rôles
+## Classifieur et agent, deux rôles
 
-Reconnaître de quoi parle une conversation demande de comprendre, mais pas de réfléchir longtemps. C'est le rôle du **classifieur**, un petit modèle rapide : une réaction, pas un raisonnement. Il répond à deux questions fermées :
+Reconnaître de quoi parle une conversation demande de comprendre, mais pas de réfléchir longtemps. C'est le rôle du **classifieur** : une réaction, pas un raisonnement, ce que Daniel Kahneman appelle le « système 1 ». Il répond à deux questions fermées :
 
 - *De quels sujets de cette liste parle-t-on ?*
 - *Vient-on d'établir quelque chose qui peut changer le travail des autres ?*
 
 L'**agent**, lui, connaît la conversation. Il écrit la phrase, ou juge qu'il n'y a rien à annoncer. Le classifieur attire son attention, il ne parle pas à sa place.
 
-Le classifieur peut se tromper, et c'est une vraie différence avec un chemin de fichier. En contrepartie, son travail est assez simple pour être **mesuré**, avec `au-courant eval`.
+Ce rôle n'impose pas un LLM. Un petit modèle convient, mais aussi un calcul **déterministe** : des mots-clés, ou une similarité cosinus entre le message et la description de chaque sujet. La frontière se déplace alors : le même message donne toujours le même verdict. Déterministe ne veut pas dire juste pour autant : un calcul sur les mots manque ce qui est dit autrement, et distingue mal une décision d'une hypothèse. Les deux se comparent dans [Brancher un adaptateur](../guides/brancher-un-adaptateur.md#lequel-choisir).
+
+Quel qu'il soit, le classifieur peut se tromper, et c'est une vraie différence avec un chemin de fichier. En contrepartie, son travail est assez simple pour être **mesuré**, avec `au-courant eval`.
 
 Les deux erreurs n'ont pas le même prix. S'abonner à tort ajoute un peu de bruit pour une session. Annoncer à tort en ajoute pour toutes. C'est pourquoi l'abonnement est automatique, alors que l'annonce passe par l'agent et, si vous le souhaitez, par vous.
 
 ## La liste est fermée, mais elle bouge
 
-À chaque appel, le modèle choisit dans une liste, ou répond « aucun ». Il ne crée jamais de sujet : sinon, « lancement », « sortie » et « mise en ligne » finiraient par désigner la même chose sans jamais se rencontrer. Ce sont les personnes qui ouvrent un sujet, ou la source qu'elles ont branchée.
+À chaque appel, le classifieur choisit dans une liste, ou répond « aucun ». Il ne crée jamais de sujet : sinon, « lancement », « sortie » et « mise en ligne » finiraient par désigner la même chose sans jamais se rencontrer. Ce sont les personnes qui ouvrent un sujet, ou la source qu'elles ont branchée.
 
 ## On trouve par la forme, on comprend par le sens
 
@@ -50,7 +52,7 @@ Une édition est retenue dans deux cas : le fichier dépend d'un sujet pour lequ
 - **On n'interrompt pas un LLM.** Une session apprend une nouvelle à son action suivante. Si elle est inactive, elle l'apprend au prochain message.
 - **Un sujet qui n'est pas dans la liste passe inaperçu**, même pour une décision importante.
 - **Un message trop court pour être compris seul**, comme « oui, fais-le », n'abonne à rien.
-- **Chaque message attend le classifieur**, environ 2 secondes, et la fin de la réponse aussi.
+- **Chaque message attend le classifieur**, environ 2 secondes avec celui qui est fourni, et la fin de la réponse aussi.
 - **Deux sessions peuvent décider en même temps** des choses contraires. Chacune le verra ensuite, aucune ne l'aura évité.
 - **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé.
 - **Après un crash, l'intention reste** dans l'espace, puisque `SessionEnd` n'a pas eu lieu.

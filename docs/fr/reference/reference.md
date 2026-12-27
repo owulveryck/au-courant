@@ -1,6 +1,6 @@
 # Tuples, outils, hooks et configuration
 
-**Français** · [English](../../en/reference/reference.md) · [README](../../../README.md)
+**Français** · [English](../../en/reference/reference.md) · [README](../../../README.fr.md)
 
 ## Tuples
 
@@ -68,7 +68,7 @@ Un motif a autant de champs que le tuple. `'?'` accepte toute valeur ; gardez le
 
 | Variable | Rôle |
 |---|---|
-| `AUCOURANT_CLASSIFIER` | `claude`, ou une commande. Absente : seuls les fichiers permettent de reconnaître un sujet |
+| `AUCOURANT_CLASSIFIER` | `claude`, ou une commande : modèle ou calcul déterministe. Absente : seuls les fichiers permettent de reconnaître un sujet |
 | `AUCOURANT_SUBJECTS` | Une commande qui fournit d'autres sujets |
 | `AUCOURANT_SPACE` | Fichier de l'espace local. Par défaut `.git/au-courant/space.jsonl`, commun aux worktrees du clone, ou `.au-courant/space.jsonl` hors de Git |
 

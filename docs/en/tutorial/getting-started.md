@@ -1,6 +1,6 @@
 # Getting started
 
-[Français](../../fr/tutoriel/premiers-pas.md) · **English** · [README](../../../README.en.md)
+[Français](../../fr/tutoriel/premiers-pas.md) · **English** · [README](../../../README.md)
 
 We will have two sessions, Alice and Bob, talk to each other without starting any agent: we will play the part of Claude Code ourselves. You need Git and Go, on Linux or macOS. The hook's messages are in French; this page says what they mean.
 

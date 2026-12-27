@@ -1,6 +1,6 @@
 # Les premiers essais
 
-**Français** · [English](../../en/explanation/first-trial.md) · [README](../../../README.md)
+**Français** · [English](../../en/explanation/first-trial.md) · [README](../../../README.fr.md)
 
 La question : un agent change-t-il ce qu'il fait parce qu'une autre session a publié une décision ?
 

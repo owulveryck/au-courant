@@ -1,6 +1,6 @@
 # Determinism and semantics
 
-[Français](../../fr/explication/determinisme-et-semantique.md) · **English** · [README](../../../README.en.md)
+[Français](../../fr/explication/determinisme-et-semantique.md) · **English** · [README](../../../README.md)
 
 An LLM understands what it reads, but you cannot count on it to do the same thing every time. A program always does the same thing, but it understands nothing. This project is about putting the boundary between the two in the right place.
 
@@ -18,22 +18,24 @@ With a `publish(...)` command and an instruction in the prompt, three things var
 
 **The reading.** What is new is added to the context. The agent does not have to remember to look.
 
-## Two models, two roles
+## Classifier and agent, two roles
 
-Recognising what a conversation is about takes understanding, but not long thinking. That is the role of the **classifier**, a small, fast model: a reaction, not a line of reasoning. It answers two closed questions:
+Recognising what a conversation is about takes understanding, but not long thinking. That is the role of the **classifier**: a reaction, not a line of reasoning, what Daniel Kahneman calls "System 1". It answers two closed questions:
 
 - *Which subjects of this list are being discussed?*
 - *Has something just been settled that may change the work of others?*
 
 The **agent** knows the conversation. It writes the sentence, or judges that there is nothing to announce. The classifier draws its attention, it does not speak for it.
 
-The classifier can be wrong, and that is a real difference from a file path. In return, its job is simple enough to be **measured**, with `au-courant eval`.
+This role does not require an LLM. A small model will do, but so will a **deterministic** computation: keywords, or a cosine similarity between the message and each subject's description. The boundary then moves: the same message always gives the same verdict. Deterministic does not mean right, though: a computation on words misses what is said differently, and hardly tells a decision from a hypothesis. The two are compared in [Plug in an adapter](../how-to/plug-in-an-adapter.md#which-one-to-choose).
+
+Whatever it is, the classifier can be wrong, and that is a real difference from a file path. In return, its job is simple enough to be **measured**, with `au-courant eval`.
 
 The two errors do not cost the same. Subscribing wrongly adds a little noise for one session. Announcing wrongly adds some for all of them. That is why subscribing is automatic, while announcing goes through the agent and, if you wish, through you.
 
 ## The list is closed, but it moves
 
-At each call, the model chooses from a list, or answers "none". It never creates a subject: otherwise "launch", "release" and "going live" would end up meaning the same thing without ever meeting. People open subjects, or the source they have plugged in does.
+At each call, the classifier chooses from a list, or answers "none". It never creates a subject: otherwise "launch", "release" and "going live" would end up meaning the same thing without ever meeting. People open subjects, or the source they have plugged in does.
 
 ## Find by form, understand by meaning
 
@@ -50,7 +52,7 @@ An edit is held back in two cases: the file depends on a subject for which the a
 - **You cannot interrupt an LLM.** A session hears the news at its next action. If it is idle, it hears it at the next message.
 - **A subject that is not in the list goes unnoticed**, even for an important decision.
 - **A message too short to be understood alone**, like "yes, do it", subscribes to nothing.
-- **Each message waits for the classifier**, about 2 seconds, and so does the end of the answer.
+- **Each message waits for the classifier**, about 2 seconds with the one provided, and so does the end of the answer.
 - **Two sessions can decide** opposite things at the same time. Each will see it afterwards, neither will have avoided it.
 - **The shell escapes the hook.** A file written by a Bash command is neither held back nor reported.
 - **After a crash, the intention stays** in the space, since `SessionEnd` did not happen.
