@@ -1,14 +1,12 @@
-# Installer Linda dans un dépôt d'équipe
+# Installer dans un dépôt
 
 **Français** · [English](../../en/how-to/install-in-a-repository.md) · [README](../../../README.md)
 
-Chaque membre doit avoir la commande `linda` dans son `PATH` et le droit de pousser sur le dépôt.
-
-> Commencez par un dépôt de test privé. Les tuples contiennent des noms d'utilisateur et de branche, lisibles par toute personne qui peut lire le dépôt.
+La commande `linda` doit être dans le `PATH`. L'espace fourni est un fichier local : il relie les sessions d'**une seule machine**. Pour une équipe, il faut [écrire un backend](ecrire-un-backend.md).
 
 ## 1. Choisir les zones
 
-À la racine du dépôt, créez `.linda.json` :
+Dans `.linda.json`, à la racine :
 
 ```json
 {
@@ -19,11 +17,17 @@ Chaque membre doit avoir la commande `linda` dans son `PATH` et le droit de pous
 }
 ```
 
-Déclarez les parties où un changement en gêne souvent un autre. Des zones trop larges produiraient des avertissements que plus personne ne lit.
+Prenez les parties du code où une décision en touche souvent une autre. Hors des zones, rien n'est suivi ni retenu.
 
-## 2. Supprimer les branches après le merge
+## 2. Déclarer l'outil
 
-Dans les réglages GitHub du dépôt, activez la suppression automatique des branches mergées. C'est ce signal qui permet à Linda d'oublier une branche terminée. Sinon, il faudra lancer `linda done <branche>` après chaque merge.
+Dans `.mcp.json` :
+
+```json
+{"mcpServers": {"linda": {"command": "linda", "args": ["mcp"]}}}
+```
+
+Le nom `linda` est obligatoire : le hook reconnaît l'outil grâce à lui.
 
 ## 3. Brancher les hooks
 
@@ -31,35 +35,34 @@ Dans `.claude/settings.json` :
 
 ```json
 {
+  "permissions": {"allow": ["mcp__linda"]},
   "hooks": {
-    "SessionStart": [
-      {"hooks": [{"type": "command", "command": "linda hook session-start", "timeout": 20}]}
-    ],
-    "PreToolUse": [
-      {"matcher": "Edit|Write|NotebookEdit",
-       "hooks": [{"type": "command", "command": "linda hook pre-tool-use", "timeout": 20}]}
-    ],
-    "SessionEnd": [
-      {"hooks": [{"type": "command", "command": "linda hook session-end", "timeout": 20}]}
-    ]
+    "SessionStart":     [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "PreToolUse":       [{"matcher": "Edit|Write|NotebookEdit",
+                          "hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "PostToolUse":      [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "SessionEnd":       [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}]
   }
 }
 ```
 
-Gardez le `timeout` de `SessionEnd` : par défaut, Claude Code n'accorde que 1,5 seconde à ce hook.
+La ligne `permissions` compte : sans elle, l'agent doit demander l'autorisation de se déclarer, et une session sans interaction s'arrête là.
 
-## 4. Partager
+## 4. Vérifier
 
-Commitez `.linda.json` et `.claude/settings.json`.
-
-## 5. Vérifier
-
-Ouvrez une session, puis lancez `linda ls` dans un terminal. Un tuple `("session", ...)` doit apparaître.
-
-## Désinstaller
-
-Retirez les hooks de `.claude/settings.json`, puis supprimez tous les tuples. **Cette commande efface l'espace pour toute l'équipe :**
+Ouvrez Claude Code dans le dépôt, acceptez de faire confiance au dossier et d'utiliser le serveur `linda`, puis demandez une modification dans une zone. Dans un terminal :
 
 ```sh
-git ls-remote origin 'refs/linda/*' | cut -f2 | xargs git push origin --delete
+linda ls
 ```
+
+Une `intention`, puis une `modif`, doivent apparaître.
+
+## Plusieurs copies du dépôt
+
+Les worktrees d'un même clone partagent l'espace. Pour relier plusieurs clones de la même machine, donnez-leur le même fichier avec la variable d'environnement `LINDA_SPACE`.
+
+## Repartir de zéro
+
+L'espace est le fichier `.git/linda/space.jsonl`. Le supprimer efface tout ce que les sessions se sont dit. Fermez-les avant.

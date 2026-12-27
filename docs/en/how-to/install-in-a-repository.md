@@ -1,14 +1,12 @@
-# Install Linda in a team repository
+# Install in a repository
 
 [Français](../../fr/guides/installer-dans-un-depot.md) · **English** · [README](../../../README.en.md)
 
-Every member needs the `linda` command in their `PATH` and the right to push to the repository.
-
-> Start with a private test repository. Tuples contain user and branch names, readable by anyone who can read the repository.
+The `linda` command must be in the `PATH`. The space provided is a local file: it links the sessions of **a single machine**. For a team, you need to [write a backend](write-a-backend.md).
 
 ## 1. Choose the zones
 
-At the root of the repository, create `.linda.json`:
+In `.linda.json`, at the root:
 
 ```json
 {
@@ -19,11 +17,17 @@ At the root of the repository, create `.linda.json`:
 }
 ```
 
-Declare the parts where one change often gets in the way of another. Zones that are too wide would produce warnings nobody reads any more.
+Pick the parts of the code where one decision often affects another. Outside zones, nothing is followed or held back.
 
-## 2. Delete branches after the merge
+## 2. Declare the tool
 
-In the repository's GitHub settings, turn on the automatic deletion of merged branches. That is the signal that lets Linda forget a finished branch. Otherwise, you will have to run `linda done <branch>` after each merge.
+In `.mcp.json`:
+
+```json
+{"mcpServers": {"linda": {"command": "linda", "args": ["mcp"]}}}
+```
+
+The name `linda` is mandatory: the hook recognises the tool by it.
 
 ## 3. Plug in the hooks
 
@@ -31,35 +35,34 @@ In `.claude/settings.json`:
 
 ```json
 {
+  "permissions": {"allow": ["mcp__linda"]},
   "hooks": {
-    "SessionStart": [
-      {"hooks": [{"type": "command", "command": "linda hook session-start", "timeout": 20}]}
-    ],
-    "PreToolUse": [
-      {"matcher": "Edit|Write|NotebookEdit",
-       "hooks": [{"type": "command", "command": "linda hook pre-tool-use", "timeout": 20}]}
-    ],
-    "SessionEnd": [
-      {"hooks": [{"type": "command", "command": "linda hook session-end", "timeout": 20}]}
-    ]
+    "SessionStart":     [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "PreToolUse":       [{"matcher": "Edit|Write|NotebookEdit",
+                          "hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "PostToolUse":      [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}],
+    "SessionEnd":       [{"hooks": [{"type": "command", "command": "linda hook", "timeout": 10}]}]
   }
 }
 ```
 
-Keep the `timeout` on `SessionEnd`: by default, Claude Code gives that hook only 1.5 seconds.
+The `permissions` line matters: without it, the agent has to ask for permission to declare itself, and a non-interactive session stops there.
 
-## 4. Share
+## 4. Check
 
-Commit `.linda.json` and `.claude/settings.json`.
-
-## 5. Check
-
-Open a session, then run `linda ls` in a terminal. A `("session", ...)` tuple should appear.
-
-## Uninstall
-
-Remove the hooks from `.claude/settings.json`, then delete all the tuples. **This command erases the space for the whole team:**
+Open Claude Code in the repository, agree to trust the folder and to use the `linda` server, then ask for a change in a zone. In a terminal:
 
 ```sh
-git ls-remote origin 'refs/linda/*' | cut -f2 | xargs git push origin --delete
+linda ls
 ```
+
+An `intention`, then a `modif`, should appear.
+
+## Several copies of the repository
+
+The worktrees of one clone share the space. To link several clones on the same machine, give them the same file with the `LINDA_SPACE` environment variable.
+
+## Start afresh
+
+The space is the file `.git/linda/space.jsonl`. Deleting it erases everything the sessions told each other. Close them first.

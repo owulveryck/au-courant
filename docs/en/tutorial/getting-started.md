@@ -2,9 +2,7 @@
 
 [Français](../../fr/tutoriel/premiers-pas.md) · **English** · [README](../../../README.en.md)
 
-We will have two sessions work on the same repository and see the second one learn, before the PR, what the first is doing. Everything happens in a temporary folder, without touching GitHub. You need Git and Go.
-
-The command's messages are in French; this page explains what each one means.
+We will have two sessions, Alice and Bob, talk to each other without starting any agent: we will play the part of Claude Code ourselves. You need Git and Go, on Linux or macOS. The hook's messages are in French; this page says what they mean.
 
 ## 1. Install the command
 
@@ -14,118 +12,69 @@ From the `llm-linda` folder:
 go install .
 ```
 
-`linda` should now answer and print its help. If not, add `$(go env GOPATH)/bin` to your `PATH`.
+If `linda` is not found, add `$(go env GOPATH)/bin` to your `PATH`.
 
-## 2. Create a team repository
-
-A "remote" repository, and a working copy:
+## 2. Create a repository with a followed zone
 
 ```sh
 cd "$(mktemp -d)"
-git init -q --bare team.git
-git init -q alice
-cd alice
-git remote add origin ../team.git
-git config user.name Alice
-git config user.email alice@example.com
-git checkout -q -b main
-git commit -q --allow-empty -m "first commit"
-git push -q origin main
-```
-
-## 3. Put down, read and take a tuple
-
-```sh
-linda out task "write the docs"
-linda rd task '?string'
-```
-
-`linda` prints:
-
-```
-("task", "write the docs")
-```
-
-`'?string'` means "any text". The quotes are needed, because the shell gives `?` a meaning of its own.
-
-Run `rd` again: the tuple is still there. Now take it, twice in a row:
-
-```sh
-linda inp task '?string'
-linda inp task '?string' || echo "already taken"
-```
-
-The second time, nothing is left ("aucun tuple ne correspond": no tuple matches). That is the whole idea: what one has taken, another cannot take.
-
-## 4. Wait for a tuple
-
-`in` waits when there is nothing. Run it in the background, then put down what it is waiting for:
-
-```sh
-linda in -timeout 30s light green &
-linda out light green
-wait
-```
-
-A few seconds later, `("light", "green")` appears. The two commands coordinated without knowing each other.
-
-## 5. Declare a zone
-
-A zone is a part of the code you want to be warned about. Here, the `auth/` folder:
-
-```sh
+git init -q .
 echo '{"zones": [{"name": "auth", "paths": ["auth/"]}]}' > .linda.json
 ```
 
-## 6. Work on two branches
+## 3. Play the part of Claude Code
 
-Normally, Claude Code calls the hooks. Here, we play its part with a small function. A first session edits `auth/` on the branch `alice/token`, then ends:
+At each step of a session, Claude Code runs `linda hook` and describes the event to it in JSON. This function does the same:
 
 ```sh
-edit() {
-  printf '{"session_id": "%s", "cwd": "%s", "tool_input": {"file_path": "%s"}}' \
-    "$1" "$PWD" "$PWD/$2" | linda hook pre-tool-use
+event() {  # session, event, tool, arguments
+  printf '{"session_id": "%s", "hook_event_name": "%s", "tool_name": "%s", "tool_input": %s, "cwd": "%s"}' \
+    "$1" "$2" "$3" "$4" "$PWD" | linda hook
 }
-git checkout -q -b alice/token
-edit session-1 auth/token.go
-printf '{"session_id": "session-1", "cwd": "%s"}' "$PWD" | linda hook session-end
+FILE="{\"file_path\": \"$PWD/auth/token.go\"}"
 ```
 
-The session is over, but the branch is not merged. The space remembers it:
+## 4. Edit without telling anyone
 
 ```sh
+event alice PreToolUse Edit "$FILE" || echo "edit held back"
+```
+
+The hook refuses and tells the agent what to do. So Alice declares an intention (`pourquoi` means "why"), then tries again:
+
+```sh
+event alice PostToolUse mcp__linda__declare_intent '{"zone": "auth", "pourquoi": "switch tokens to JWT"}'
+event alice PreToolUse Edit "$FILE" && echo "edit accepted"
+```
+
+## 5. A second session arrives
+
+```sh
+event bob PostToolUse mcp__linda__declare_intent '{"zone": "auth", "pourquoi": "write the login page"}'
+```
+
+In reply, Bob immediately learns what Alice is doing. Bob asked for nothing: declaring a zone means subscribing to it.
+
+## 6. Make a decision
+
+```sh
+event alice PostToolUse mcp__linda__declare_decision '{"zone": "auth", "decision": "Lookup is replaced by Parse"}'
+event bob PreToolUse Edit "$FILE" || echo "Bob must read the decision first"
+event bob PreToolUse Edit "$FILE" && echo "Bob carries on"
+```
+
+Bob's first edit is held back: a decision came in meanwhile, and the hook shows it. The second one goes through. Bob does not wait for Alice, but is certain to have read it.
+
+## 7. Look at the space
+
+```sh
+event alice PostToolUse Edit "$FILE"
+event alice SessionEnd "" '{}'
 linda ls
 ```
 
-The tuple `("touche", "auth", "alice/token", "Alice", false)` reads: the branch `alice/token` changes (`touche`) `auth`. `false` means that it has not been pushed yet.
-
-A second session starts from `main`, on another branch, and edits the same folder:
-
-```sh
-git checkout -q -b bob/login main
-edit session-2 auth/login.go
-```
-
-The edit is not blocked. But the hook sends the agent a message, in French, saying that `alice/token`, which is not merged, also changes `auth`. Without it, you would have found out at the PR.
-
-## 7. Declare the dependency, then merge
-
-The second branch needs the first one. Declare it (`dépend` means "depends"):
-
-```sh
-linda out dépend bob/login alice/token
-linda ls dépend bob/login '?string'
-```
-
-So `alice/token` must be merged first. Once that is done:
-
-```sh
-linda done alice/token
-linda ls
-```
-
-Nothing about `alice/token` is left: `bob/login` is free to move on.
+What is left is Bob's intention, Alice's decision (`décision`) and the file Alice changed (`modif`). Alice's intention went away with the session.
 
 ## What next
 
-To use it with real sessions: [Install Linda in a team repository](../how-to/install-in-a-repository.md).
+To try it with real agents: [Install in a repository](../how-to/install-in-a-repository.md).

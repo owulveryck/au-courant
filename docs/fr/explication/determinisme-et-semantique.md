@@ -2,72 +2,49 @@
 
 **Français** · [English](../../en/explanation/determinism-and-semantics.md) · [README](../../../README.md)
 
-Un LLM comprend ce qu'il lit, mais il ne fait pas deux fois la même chose. Un programme fait toujours la même chose, mais il ne comprend rien. `linda` repose sur un partage net entre les deux :
+Un LLM comprend ce qu'il lit, mais on ne peut pas compter sur lui pour faire la même chose à chaque fois. Un programme fait toujours la même chose, mais il ne comprend rien. Le projet consiste à placer la frontière entre les deux au bon endroit.
 
-> **Le mécanisme est déterministe, le sens est laissé à l'agent.**
+## Pourquoi ne pas laisser le LLM écrire les tuples ?
 
-## Le problème des consignes
+Avec une commande `publier(...)` et une consigne dans le prompt, trois choses varient : **s'il** le fait, **quand** il le fait, et **sous quelle forme**. Une session écrirait `("auth", "je change les jetons")`, une autre `("info", "module auth : JWT")`. Aucun motif ne retrouverait les deux.
 
-On peut écrire dans un prompt : « avant de modifier `auth/`, regarde si une autre branche y touche ». L'agent le fera souvent. Puis un jour, au milieu d'une longue session, il l'oubliera.
+## Ce qui est retiré au LLM
 
-Ce jour-là, le conflit arrive à la PR. Et l'oubli ne se voit pas : rien ne distingue « personne n'y touche » de « je n'ai pas regardé ».
+**La forme.** L'agent remplit un formulaire à deux champs. La zone vient d'une liste fermée, et une déclaration invalide est rejetée avec la raison. Session, branche et heure sont ajoutées par le code : l'agent ne peut ni les oublier, ni se tromper d'identité.
 
-## Les hooks : retirer la décision à l'agent
+**Le moment.** Le hook retient la première édition d'une zone jusqu'à la déclaration. L'agent ne peut pas l'oublier : sans elle, il n'avance pas.
 
-Un hook est une commande que Claude Code lance lui-même à un moment précis de la session. L'agent ne choisit ni de l'appeler, ni de l'ignorer.
+**Les faits.** Les fichiers modifiés sont relevés par le hook après chaque édition. Le LLM n'est pas consulté.
 
-| Moment | Hook | Dans l'espace | Ce que l'agent n'a plus à penser |
-|---|---|---|---|
-| La session s'ouvre | `SessionStart` | `out` de la session, lecture de l'espace | Se signaler, regarder ce que font les autres |
-| Une édition dans une zone | `PreToolUse` | `out` de `touche`, lecture des autres branches | Dire ce qu'il modifie, vérifier qui d'autre le modifie |
-| La session se ferme | `SessionEnd` | `in` de la session, ménage | Retirer ce qui n'est plus vrai |
+**La lecture.** Les nouveautés sont ajoutées au contexte à l'action suivante. L'agent n'a pas à penser à regarder.
 
-Le hook ne bloque pas l'édition. Il garantit que l'information **arrive** à l'agent. Ce que l'agent en fait relève du jugement : partir de l'autre branche, déclarer une dépendance, demander à l'utilisateur, ou continuer parce que les deux travaux sont indépendants.
+## Ce qui lui est laissé
 
-## Quatre couches, de la plus sûre à la moins sûre
+- **Écrire le « pourquoi ».** Le code vérifie qu'il existe, pas qu'il est juste.
+- **Reconnaître une décision** qui concerne les autres. Aucun programme ne sait distinguer un détail interne d'un changement d'interface. C'est le maillon le plus fragile : une décision non annoncée reste invisible.
+- **Conclure.** S'adapter, continuer, ou demander à l'utilisateur.
 
-| Couche | Question | Qui répond | Fiabilité |
-|---|---|---|---|
-| Atomicité | Qui obtient le tuple ? | Git | Un seul gagnant |
-| Déclenchement | Quand appelle-t-on Linda ? | Le hook | À chaque événement prévu |
-| Forme | Ce tuple correspond-il au motif ? | `linda` | Comparaison exacte |
-| Sens | Cette branche dépend-elle vraiment de l'autre ? | L'agent ou l'humain | Un jugement, qui peut être faux |
+Les `modif` servent de filet : même si l'agent oublie d'annoncer une décision, les autres voient quels fichiers ont bougé.
 
-Chaque couche s'appuie sur celles du dessus. Une erreur de sens peut produire une mauvaise information, mais jamais deux détenteurs d'une même ressource.
+## On trouve par la forme, on comprend par le sens
 
-## La sémantique : un type exact, un contenu libre
+`("décision", "a1…", "jwt", "auth", "Lookup est remplacé par Parse", "…")` : le genre et la zone sont comparés à l'identique, pour que le tuple arrive à coup sûr à ceux qui ont déclaré `auth`. La phrase est transportée sans être interprétée.
 
-Prenons ce tuple :
+Un matching sémantique pourrait trouver des liens entre deux zones différentes. Mais on ne saurait plus dire pourquoi une session a été prévenue, ni pourquoi elle ne l'a pas été.
 
-```
-("intention", "Alice", "va modifier l'API auth")
-```
+## Mon intention est mon abonnement
 
-Les deux premiers champs servent à **retrouver** le tuple. Ils sont comparés à l'identique. Le dernier sert à **comprendre**. `linda` le transporte sans l'interpréter ; c'est l'agent qui verra que « va modifier l'API auth » concerne aussi son travail sur la page de connexion.
+Déclarer `auth`, c'est dire « j'y travaille », donc aussi « préviens-moi de ce qui s'y passe ». L'agent n'a pas à gérer d'abonnements, et ne reçoit rien sur les zones qui ne le concernent pas.
 
-On pourrait vouloir un matching sémantique, où `in` retirerait un tuple « assez proche » de la demande. Nous l'écartons pour `in` :
+## Retenir n'est pas verrouiller
 
-- le retrait est **destructeur** : une ressemblance trompeuse ferait perdre le tuple à celui qui en avait besoin ;
-- le résultat changerait d'un appel à l'autre, et on ne pourrait plus raisonner sur un verrou.
+Une édition est retenue dans deux cas : l'agent n'a pas dit ce qu'il fait, ou il n'a pas lu une décision récente. Dans les deux cas, il se débloque **tout seul**, à l'action suivante. Aucune session n'en attend une autre. Avec une branche par session, un verrou ne servirait à rien : personne n'écrase personne.
 
-Pour la **lecture**, le risque est différent : une mauvaise correspondance ne détruit rien. La règle est donc :
+## Les limites
 
-> **On prend par la forme, on lit par le sens.**
-
-Aujourd'hui, la lecture par le sens se fait simplement : le hook `SessionStart` donne les tuples à l'agent, qui juge lesquels le concernent. Une recherche sémantique dans l'outil serait une évolution possible, utile seulement si l'espace devient trop grand pour être lu en entier.
-
-## Ce que « déterministe » ne veut pas dire
-
-- **On ne peut pas prédire qui gagnera.** Si deux sessions réservent la même ressource, l'une des deux l'obtient, sans qu'on sache laquelle. Ce qui est garanti, c'est qu'il n'y en aura qu'une.
-- **Le choix d'un tuple reste arbitraire** quand plusieurs correspondent. C'était déjà le cas dans Linda.
-- **Un hook peut échouer.** Après un crash, `SessionEnd` ne s'exécute pas : c'est pour cela que les tuples des sessions et les réservations expirent. Et si le réseau est coupé, l'édition passe, avec un avertissement.
-- **Un hook ne voit que ce qu'on lui montre.** Une commande `sed` lancée par l'agent ne passe pas par `PreToolUse` tel qu'il est configuré.
-
-## Où placer la prochaine règle ?
-
-Pour chaque nouvelle idée, posez-vous la question : **un programme peut-il décider sans comprendre ?**
-
-- **Oui** : mettez-la dans un hook. « Cette branche modifie la zone `auth`. »
-- **Non** : laissez-la à l'agent. « Cette dépendance est-elle réelle ? »
-
-Souvent, il faut les deux : le hook apporte le fait, l'agent en tire une conclusion, et un humain peut la corriger.
+- **On n'interrompt pas un LLM.** Une session apprend une nouvelle à son action suivante. Si elle est inactive, elle l'apprend au prochain message.
+- **Deux sessions peuvent décider en même temps** des choses contraires. Chacune le verra ensuite, aucune ne l'aura évité.
+- **Le shell échappe au hook.** Un fichier écrit par une commande Bash n'est ni retenu ni signalé.
+- **Après un crash, l'intention reste** dans l'espace, puisque `SessionEnd` n'a pas eu lieu.
+- **Un tuple est du texte lu par un agent.** Il est présenté comme une information et non une consigne, ce qui réduit le risque de manipulation sans l'éliminer.
+- **Si `linda` tombe en panne**, le travail continue sans coordination.

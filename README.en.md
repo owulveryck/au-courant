@@ -2,97 +2,69 @@
 
 [Français](README.md) · **English**
 
-A shared space where a team's working sessions, humans and agents alike, can see what the others are doing. It lives in your Git repository, with no server to install.
+Getting agents' working sessions to tell each other what they are doing, and to hear about it in time.
 
-> Prototype. Tested against a local remote, not yet against GitHub or in a real Claude Code session. The command's messages and its reserved tuples are in French.
+> Prototype. The tuple space is an interface. The only implementation provided is a throwaway local file, to try things on one machine. Messages shown to the agent are in French.
 
-![Animation. Without llm-linda, Alice and Bob change auth/ on two branches and discover the conflict at the PR. With llm-linda, a hook warns Bob's agent, which starts from Alice's branch and declares the dependency.](docs/assets/principe.en.svg)
+![Animation. Without llm-linda, Alice removes Lookup while Bob writes code that calls it; at the merge, nothing compiles. With llm-linda, everyone declares an intention, Alice's decision is shown to Bob's agent before its edit, and it adapts.](docs/assets/principe.en.svg)
 
 ## The problem
 
-In a team where everyone works with an agent, code moves fast, but **nobody sees the work in progress of the others**.
+In a team where everyone works with one or more agents, **sessions ignore each other**.
 
-- **Sessions ignore each other.** One developer opens several, on the same topic or not. None of them knows the others exist, even when they belong to the same person.
-- **Branches hide work in progress.** Branches and worktrees keep people from overwriting each other, but they delay discovery: it is at the PR, once the code is written, that you learn two branches were changing the same thing.
-- **Dependencies stay in people's heads.** Which PR is waiting for which? For which issue? The answer is scattered across descriptions, messages and conversations with an agent.
-- **Releasing becomes an investigation.** To know whether you can ship, you have to piece all of this together by hand.
+- A developer has several sessions open, on the same topic or not. None of them knows the others exist.
+- Branches and worktrees keep people from overwriting each other, but they also hide what is happening next door.
+- A decision made in one session (a format, a name, an interface) stays in its conversation. The others carry on with the old assumption.
+- You find out at the PR, once the code is written.
 
-Asking people, or agents, to "remember to tell the others" is not enough: one omission makes the information wrong.
+Asking agents to "remember to tell the others" is not enough: one omission is all it takes.
 
 ## Why this could be a solution
 
-The idea comes from Linda, a coordination language from the 1980s. Participants do not send each other messages. They put cards, called *tuples*, on a shared table, and read or take the ones they care about.
+The idea comes from Linda, a coordination language from the 1980s. Participants do not send messages: they publish *tuples* in a shared space, and everyone finds there what concerns them. Nobody needs to know whom to warn, or to be present at the same time.
 
-| What is missing | What Linda brings |
-|---|---|
-| Seeing work in progress | Each session puts down a card; others read it, and nobody needs to know whom to tell |
-| Sharing what is unique (issue, environment, release) | Taking a card removes it from the table: only one session can have it |
-| Keeping a trace | A card stays after the session has ended, until the branch is finished |
-| Not relying on anyone's memory | Hooks put down and take cards automatically |
+What remained was to have an LLM write those tuples reliably. The answer fits in one sentence:
 
-Git is the table: the whole team already has access to it, and it can guarantee that a card is taken only once.
+> **The LLM never writes a tuple. It fills in a form, and code does the rest.**
 
-Linda does not replace branches: it shows what they hide. It does not prevent merge conflicts, it announces them earlier.
-
-This is a hypothesis, not a certainty. It would be wrong if your conflicts come mostly from unclear priorities or disagreements: a tool will not settle those for you. See [Why Linda](docs/en/explanation/why-linda.md).
-
-## The key idea: a deterministic mechanism, with meaning left to the agent
-
-An agent understands, but it sometimes forgets an instruction. A program forgets nothing, but it does not understand. So each one gets the part it is good at.
-
-**Hooks make coordination deterministic.** Claude Code runs them itself, at fixed moments. The agent can neither forget them nor decide to skip them.
-
-| Hook | When | What it does in the space |
+| Question | Who answers | Deterministic? |
 |---|---|---|
-| `SessionStart` | The session opens | Announces the session, shows the agent what others are doing |
-| `PreToolUse` | On an edit in a followed zone | Records that the branch changes the zone, and **warns the agent** if another unmerged branch changes it too |
-| `SessionEnd` | The session closes | Withdraws the session, forgets finished branches |
-
-**Semantics stay with the agent.** The hook establishes a fact: "the branch `alice/token` also changes `auth`". The agent judges what that implies: start from that branch, declare a dependency, or carry on because the two pieces of work are independent. Likewise, `linda` compares fields exactly, and carries free text without interpreting it.
+| **When** to declare? | A hook refuses the first edit in a zone until the session has declared its intention | Yes |
+| **In what form?** | A tool accepts only a known zone and a short text | Yes |
+| **Who is speaking, from where, at what time?** | The hook, from Claude Code | Yes |
+| **Which files changed?** | The hook, without going through the LLM | Yes |
+| **When to warn the others?** | A hook, at their next action | Yes |
+| **Why, and what to make of it?** | The LLM | **No**: that is semantics |
 
 ```mermaid
 flowchart LR
-  A["Agent<br/>understands and judges"] -->|edits auth/| H["Hook<br/>runs every time"]
-  H -->|"the branch touches auth"| G["Tuple space<br/>in the Git repository"]
-  G -->|other branches on auth| H
-  H -.->|warns, without blocking| A
-  A -->|declares a dependency| G
+  A["Session A"] -->|"fills in the form"| F["Tool<br/>checks the form"]
+  F --> H["Hook<br/>publishes"]
+  A -->|"edits a file"| H
+  H --> S["Tuple space<br/>(interface)"]
+  S --> K["Hook<br/>at the next action"]
+  K -->|"shows what is new"| B["Session B<br/>judges and adapts"]
 ```
 
-The rule fits in one sentence: **take by form, read by meaning.** Details are in [Determinism and semantics](docs/en/explanation/determinism-and-semantics.md).
+Nobody waits for anybody: an edit is only held back long enough to explain oneself, or to read a decision.
 
-## Where things stand
+Details are in [Determinism and semantics](docs/en/explanation/determinism-and-semantics.md).
 
-| Need | Status |
-|---|---|
-| See the sessions in progress | Automatic, by hook |
-| Know that another branch changes the same zone | Automatic, by hook |
-| Declare that one branch depends on another | By the agent, reminded of the command by the hook, or by hand |
-| Reserve a unique resource | `linda lock` command |
-| Know whether you can release | By hand, by reading the tuples |
-| Read PRs and issues from GitHub | Not done |
+## Does it work?
 
-## A glimpse
+First trial with two real, simultaneous Claude Code sessions: A replaces the function `Lookup` with `Parse`, B writes code that needs one or the other.
 
-```sh
-go install .
+| | B knows about it | Merging the two branches |
+|---|---|---|
+| Without llm-linda (1 run) | No | Does not compile |
+| With, run 1 | Yes, and points out the line to change at the merge | Does not compile before that change |
+| With, run 2 | Yes, and changes the design of its code | Compiles |
 
-linda ls touche auth '?' '?' '?'             # which branches change auth?
-linda out dépend bob/login alice/token       # this branch is merged after the other
-linda lock release                           # only one release at a time
-```
+This is encouraging, not conclusive: three runs, on a case built for the occasion. See [The first trial](docs/en/explanation/first-trial.md).
 
 ## Documentation
 
-- **Learn**: [Getting started](docs/en/tutorial/getting-started.md), two branches that find out about each other before the PR.
-- **Do**
-  - [Install Linda in a team repository](docs/en/how-to/install-in-a-repository.md)
-  - [Track dependencies and prepare a release](docs/en/how-to/dependencies-and-release.md)
-  - [Reserve a unique resource](docs/en/how-to/reserve-a-resource.md)
-- **Look up**
-  - [Commands](docs/en/reference/commands.md)
-  - [Configuration, hooks and reserved tuples](docs/en/reference/configuration.md)
-- **Understand**
-  - [Why Linda](docs/en/explanation/why-linda.md)
-  - [Determinism and semantics](docs/en/explanation/determinism-and-semantics.md)
-  - [How it works, and its limits](docs/en/explanation/how-it-works.md)
+- **Learn**: [Getting started](docs/en/tutorial/getting-started.md)
+- **Do**: [Install in a repository](docs/en/how-to/install-in-a-repository.md) · [Write a backend](docs/en/how-to/write-a-backend.md)
+- **Look up**: [Tuples, tools, hooks and configuration](docs/en/reference/reference.md)
+- **Understand**: [Determinism and semantics](docs/en/explanation/determinism-and-semantics.md) · [The first trial](docs/en/explanation/first-trial.md)

@@ -2,338 +2,187 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 )
 
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
 
-// clones returns n independent clones of one empty remote.
-func clones(t *testing.T, n int) []*Space {
+// worktrees returns two worktrees of one repository.
+func worktrees(t *testing.T) (a, b string) {
 	t.Helper()
 	base := t.TempDir()
-	git(t, base, "init", "-q", "--bare", "space.git")
-	var ss []*Space
-	for i := range n {
-		dir := filepath.Join(base, string(rune('a'+i)))
-		git(t, base, "init", "-q", dir)
-		git(t, dir, "remote", "add", "origin", filepath.Join(base, "space.git"))
-		git(t, dir, "config", "user.name", "dev-"+string(rune('a'+i)))
-		ss = append(ss, &Space{Dir: dir, Remote: "origin", Poll: 20 * time.Millisecond})
-	}
-	return ss
-}
-
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
+	a, b = filepath.Join(base, "a"), filepath.Join(base, "b")
+	git(t, base, "init", "-q", "-b", "work-a", a)
+	if err := os.WriteFile(filepath.Join(a, configName), []byte(`{"zones":[{"name":"auth","paths":["auth/"]},{"name":"db","paths":["db/*.sql"]}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestMatch(t *testing.T) {
-	t.Parallel()
-	tup := Tuple{"pr", 17.0, true}
-	for _, c := range []struct {
-		p    Tuple
-		want bool
-	}{
-		{Tuple{"pr", 17.0, true}, true},
-		{Tuple{"pr", Number, Bool}, true},
-		{Tuple{Any, Any, Any}, true},
-		{Tuple{"pr", String, true}, false},
-		{Tuple{"pr", 18.0, true}, false},
-		{Tuple{"pr", 17.0}, false},
-	} {
-		if got := Match(c.p, tup); got != c.want {
-			t.Errorf("Match(%v, %v) = %v", c.p, tup, got)
-		}
-	}
-}
-
-func TestOutRejectsFormals(t *testing.T) {
-	t.Parallel()
-	if _, err := parseFields([]string{"pr", "?number"}, false); err == nil {
-		t.Error("out accepted a formal")
-	}
-}
-
-func TestRdKeepsInWithdraws(t *testing.T) {
-	t.Parallel()
-	ctx, ss := t.Context(), clones(t, 2)
-	must(t, ss[0].Out(ctx, Tuple{"pr", 17.0}, 0))
-	for range 2 {
-		got, err := ss[1].Rdp(ctx, Tuple{"pr", Number})
-		must(t, err)
-		if got[1] != 17.0 {
-			t.Fatalf("got %v", got)
-		}
-	}
-	_, err := ss[1].Inp(ctx, Tuple{"pr", Number})
-	must(t, err)
-	if _, err := ss[0].Inp(ctx, Tuple{"pr", Number}); !errors.Is(err, ErrNoMatch) {
-		t.Fatalf("second inp: %v", err)
-	}
-}
-
-func TestInHasExactlyOneWinnerPerTuple(t *testing.T) {
-	t.Parallel()
-	const agents, tuples = 8, 5
-	ctx, ss := t.Context(), clones(t, agents)
-	for range tuples { // identical tuples must stay distinct
-		must(t, ss[0].Out(ctx, Tuple{"tâche"}, 0))
-	}
-	var wins, misses int
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	for _, s := range ss {
-		wg.Go(func() {
-			_, err := s.Inp(ctx, Tuple{"tâche"})
-			mu.Lock()
-			defer mu.Unlock()
-			switch {
-			case err == nil:
-				wins++
-			case errors.Is(err, ErrNoMatch):
-				misses++
-			default:
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-	if wins != tuples || misses != agents-tuples {
-		t.Fatalf("wins=%d misses=%d", wins, misses)
-	}
-}
-
-func TestInWaits(t *testing.T) {
-	t.Parallel()
-	ctx, ss := t.Context(), clones(t, 2)
-	done := make(chan error, 1)
-	go func() { _, err := ss[0].In(ctx, Tuple{"go"}); done <- err }()
-	time.Sleep(100 * time.Millisecond)
-	select {
-	case err := <-done:
-		t.Fatalf("in returned early: %v", err)
-	default:
-	}
-	must(t, ss[1].Out(ctx, Tuple{"go"}, 0))
-	must(t, <-done)
-
-	short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
-	defer cancel()
-	if _, err := ss[0].In(short, Tuple{"never"}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("timeout: %v", err)
-	}
-}
-
-func TestLockHasOneHolderAndOneToken(t *testing.T) {
-	t.Parallel()
-	ctx, ss := t.Context(), clones(t, 6)
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	var winners []string
-	for _, s := range ss {
-		wg.Go(func() {
-			err := s.Lock(ctx, "migration", s.Dir, "b", time.Hour)
-			var he *HeldError
-			if err == nil {
-				mu.Lock()
-				winners = append(winners, s.Dir)
-				mu.Unlock()
-			} else if !errors.As(err, &he) {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-	if len(winners) != 1 {
-		t.Fatalf("winners: %v", winners)
-	}
-	if err := ss[0].Unlock(ctx, "migration", "someone else", "b"); !errors.Is(err, ErrNoMatch) {
-		t.Fatalf("unlock by a stranger: %v", err)
-	}
-	must(t, ss[0].Unlock(ctx, "migration", winners[0], "b"))
-	must(t, ss[1].initLock(ctx, "migration")) // must not mint a second token
-	es, err := ss[0].Find(ctx, Tuple{free, "migration"})
-	must(t, err)
-	if len(es) != 1 {
-		t.Fatalf("tokens: %d", len(es))
-	}
-}
-
-func TestExpiredLockCanBeTakenOver(t *testing.T) {
-	t.Parallel()
-	ctx, ss := t.Context(), clones(t, 2)
-	must(t, ss[0].Lock(ctx, "env", "crashed", "b", time.Millisecond))
-	time.Sleep(5 * time.Millisecond)
-	must(t, ss[1].Lock(ctx, "env", "next", "b", time.Millisecond))
-	time.Sleep(5 * time.Millisecond)
-	n, err := ss[0].Sweep(ctx)
-	must(t, err)
-	es, err := ss[0].Find(ctx, Tuple{free, "env"})
-	must(t, err)
-	if n != 1 || len(es) != 1 {
-		t.Fatalf("swept=%d tokens=%d", n, len(es))
-	}
-}
-
-func hook(t *testing.T, event, dir, id, file string) (int, string, string) {
-	t.Helper()
-	in, _ := json.Marshal(map[string]any{
-		"session_id": id, "cwd": dir, "tool_input": map[string]string{"file_path": file},
-	})
-	var out, errb bytes.Buffer
-	code := runHook(t.Context(), event, bytes.NewReader(in), &out, &errb)
-	return code, out.String(), errb.String()
-}
-
-// ok runs a hook that must succeed and returns its output.
-func ok(t *testing.T, event, dir, id, file string) string {
-	t.Helper()
-	code, out, e := hook(t, event, dir, id, file)
-	if code != 0 {
-		t.Fatalf("%s %s: %d %s", event, id, code, e)
-	}
-	return out
-}
-
-// team returns two clones with a main branch, each on its own branch.
-func team(t *testing.T) (*Space, string, string) {
-	t.Helper()
-	ss := clones(t, 2)
-	a, b := ss[0].Dir, ss[1].Dir
-	for _, d := range []string{a, b} {
-		git(t, d, "config", "user.email", "dev@example.invalid")
-	}
-	git(t, a, "checkout", "-q", "-b", "main")
-	must(t, os.WriteFile(filepath.Join(a, configName), []byte(`{"refresh":"0s","zones":[{"name":"auth","paths":["auth/"]}]}`), 0o644))
 	git(t, a, "add", ".")
 	git(t, a, "commit", "-q", "-m", "init")
-	git(t, a, "push", "-q", "origin", "main")
-	git(t, filepath.Join(filepath.Dir(a), "space.git"), "symbolic-ref", "HEAD", "refs/heads/main")
-	git(t, b, "fetch", "-q", "origin")
-	git(t, b, "checkout", "-q", "-b", "b-work", "origin/main")
-	git(t, a, "checkout", "-q", "-b", "a-work")
-	return ss[0], a, b
+	git(t, a, "worktree", "add", "-q", "-b", "work-b", b)
+	return a, b
 }
 
-func count(t *testing.T, s *Space, p Tuple) int {
-	t.Helper()
-	es, err := s.Find(t.Context(), p)
-	must(t, err)
-	return len(es)
+type actor struct {
+	t       *testing.T
+	id, dir string
 }
 
-func TestBranchStaysVisibleUntilItIsDone(t *testing.T) {
-	t.Parallel()
-	s, a, b := team(t)
-	fa, fb := filepath.Join(a, "auth", "new", "x.go"), filepath.Join(b, "auth", "y.go")
-
-	ok(t, "session-start", a, "sa", "")
-	if out := ok(t, "pre-tool-use", a, "sa", fa); out != "" {
-		t.Fatalf("a is alone: %q", out)
+func (a actor) event(name, tool string, input map[string]any) (code int, said string) {
+	a.t.Helper()
+	in, _ := json.Marshal(map[string]any{"hook_event_name": name, "session_id": a.id, "cwd": a.dir, "tool_name": tool, "tool_input": input})
+	var out, errb bytes.Buffer
+	code = runHook(a.t.Context(), bytes.NewReader(in), &out, &errb)
+	if code != 0 {
+		return code, errb.String()
 	}
-	ok(t, "session-end", a, "sa", "")
-	if n := count(t, s, anySession); n != 0 {
-		t.Fatalf("sessions left: %d", n)
+	if out.Len() == 0 {
+		return 0, ""
 	}
-
-	// Alice's session is over, her branch is not merged: b must hear about it.
-	if out := ok(t, "session-start", b, "sb", ""); !strings.Contains(out, "a-work") {
-		t.Fatalf("start b: %q", out)
-	}
-	out := ok(t, "pre-tool-use", b, "sb", fb)
 	var msg struct {
 		H struct {
 			E string `json:"hookEventName"`
 			C string `json:"additionalContext"`
-			D string `json:"permissionDecision"`
 		} `json:"hookSpecificOutput"`
 	}
-	must(t, json.Unmarshal([]byte(out), &msg))
-	if msg.H.E != "PreToolUse" || !strings.Contains(msg.H.C, "a-work") || msg.H.D != "" {
-		t.Fatalf("edit b: %+v", msg)
+	if err := json.Unmarshal(out.Bytes(), &msg); err != nil || msg.H.E != name {
+		a.t.Fatalf("%s: %v %s", name, err, out.String())
 	}
-	if out := ok(t, "pre-tool-use", b, "sb", fb); out != "" {
-		t.Fatalf("told twice: %q", out)
-	}
-	if out := ok(t, "pre-tool-use", b, "sb", filepath.Join(b, "doc.md")); out != "" {
-		t.Fatalf("outside any zone: %q", out)
-	}
+	return 0, msg.H.C
+}
 
-	// Never pushed: absence from the remote means nothing yet.
-	must(t, s.Out(t.Context(), Tuple{depends, "b-work", "a-work"}, 0))
-	_, err := s.Sweep(t.Context())
-	must(t, err)
-	if n := count(t, s, Tuple{touches, "auth", "a-work", String, false}); n != 1 {
-		t.Fatalf("unpushed branch: %d", n)
+// want checks an exit code and that every word was said; no word means silence.
+func want(t *testing.T, step string, code int, said string, wantCode int, words ...string) {
+	t.Helper()
+	if code != wantCode || (len(words) == 0) != (said == "") {
+		t.Fatalf("%s: code %d, said %q", step, code, said)
 	}
-	git(t, a, "push", "-q", "origin", "a-work")
-	_, err = s.Sweep(t.Context())
-	must(t, err)
-	if n := count(t, s, Tuple{touches, "auth", "a-work", String, true}); n != 1 {
-		t.Fatalf("pushed branch: %d", n)
-	}
-	// Merged on the server and deleted: everything about it goes away.
-	git(t, a, "push", "-q", "origin", "--delete", "a-work")
-	n, err := s.Sweep(t.Context())
-	must(t, err)
-	if n != 2 || count(t, s, Tuple{touches, "auth", "a-work", String, Bool}) != 0 || count(t, s, anyDepends) != 0 {
-		t.Fatalf("deleted branch still there (n=%d)", n)
-	}
-	if count(t, s, Tuple{touches, "auth", "b-work", String, Bool}) != 1 {
-		t.Fatal("b-work must stay")
-	}
-	done, err := s.Done(t.Context(), "b-work")
-	must(t, err)
-	if done != 1 {
-		t.Fatalf("done: %d", done)
+	for _, w := range words {
+		if !strings.Contains(said, w) {
+			t.Fatalf("%s: %q not in %q", step, w, said)
+		}
 	}
 }
 
-func TestTwoSessionsOnTheSameBranch(t *testing.T) {
+func edit(dir, file string) map[string]any {
+	return map[string]any{"file_path": filepath.Join(dir, file)}
+}
+
+func TestTwoSessionsKeepEachOtherInformed(t *testing.T) {
 	t.Parallel()
-	s, a, _ := team(t)
-	f := filepath.Join(a, "auth", "x.go")
-	ok(t, "session-start", a, "s1", "")
-	ok(t, "session-start", a, "s2", "")
-	if out := ok(t, "pre-tool-use", a, "s1", f); !strings.Contains(out, "autre session") {
-		t.Fatalf("s1: %q", out)
-	}
-	ok(t, "pre-tool-use", a, "s2", f)
-	if n := count(t, s, anyTouch); n != 1 {
-		t.Fatalf("one branch, one tuple: %d", n)
-	}
-	// Changing branch moves the session; the default branch is not recorded.
-	git(t, a, "checkout", "-q", "main")
-	ok(t, "pre-tool-use", a, "s1", f)
-	if count(t, s, Tuple{session, "s1", String, "main"}) != 1 || count(t, s, anyTouch) != 1 {
-		t.Fatal("switch to main")
+	da, db := worktrees(t)
+	a, b := actor{t, "session-a", da}, actor{t, "session-b", db}
+	intent, decide := "mcp__linda__"+toolIntent, "mcp__linda__"+toolDecision
+
+	c, s := a.event("SessionStart", "", nil)
+	want(t, "a starts", c, s, 0, "auth, db", toolIntent)
+
+	// No edit without an intention, and only in declared zones.
+	c, s = a.event("PreToolUse", "Edit", edit(da, "auth/new/x.go"))
+	want(t, "a is held back", c, s, 2, toolIntent, `"auth"`)
+	c, s = a.event("PreToolUse", "Edit", edit(da, "README.md"))
+	want(t, "outside any zone", c, s, 0)
+	c, s = a.event("PostToolUse", intent, map[string]any{"zone": "auth", "pourquoi": "raccourcir\nles sessions"})
+	want(t, "a declares, alone", c, s, 0)
+	c, s = a.event("PreToolUse", "Edit", edit(da, "auth/new/x.go"))
+	want(t, "a edits", c, s, 0)
+	c, s = a.event("PreToolUse", "Edit", edit(da, "db/1.sql"))
+	want(t, "another zone needs another intention", c, s, 2, `"db"`)
+
+	// b learns about a when it starts, and when it declares.
+	c, s = b.event("SessionStart", "", nil)
+	want(t, "b starts", c, s, 0, "raccourcir les sessions", "work-a")
+	c, s = b.event("PostToolUse", intent, map[string]any{"zone": "auth", "pourquoi": "page de connexion"})
+	want(t, "b declares", c, s, 0, "raccourcir les sessions")
+
+	// Facts and intentions reach a at its next action, once.
+	c, s = b.event("PostToolUse", "Write", edit(db, "auth/login.go"))
+	want(t, "b edited", c, s, 0)
+	c, s = a.event("PostToolUse", "Bash", nil)
+	want(t, "a hears", c, s, 0, "page de connexion", "auth/login.go", "work-b")
+	c, s = a.event("UserPromptSubmit", "", nil)
+	want(t, "a is not told twice", c, s, 0)
+
+	// An unread decision holds the next edit back once.
+	c, s = a.event("PostToolUse", decide, map[string]any{"zone": "auth", "decision": "le jeton est un JWT"})
+	want(t, "a decides", c, s, 0)
+	c, s = b.event("PreToolUse", "Edit", edit(db, "auth/login.go"))
+	want(t, "b must read it", c, s, 2, "DÉCISION", "JWT")
+	c, s = b.event("PreToolUse", "Edit", edit(db, "auth/login.go"))
+	want(t, "b goes on", c, s, 0)
+
+	// Leaving withdraws intentions, not decisions.
+	c, s = a.event("SessionEnd", "", nil)
+	want(t, "a leaves", c, s, 0)
+	c, s = actor{t, "session-c", db}.event("SessionStart", "", nil)
+	want(t, "c starts", c, s, 0, "JWT", "page de connexion")
+	if strings.Contains(s, "raccourcir") {
+		t.Fatalf("the intention of a is still there: %q", s)
 	}
 }
 
-func TestUnreachableRemoteOnlyWarns(t *testing.T) {
+func TestInvalidFormIsNeverPublished(t *testing.T) {
 	t.Parallel()
-	_, a, _ := team(t)
-	git(t, a, "remote", "set-url", "origin", filepath.Join(a, "nowhere"))
-	if code, _, e := hook(t, "pre-tool-use", a, "s", filepath.Join(a, "auth", "x.go")); code != 1 || e == "" {
-		t.Fatalf("%d %q", code, e)
+	da, _ := worktrees(t)
+	for _, in := range []map[string]any{
+		{"zone": "inconnue", "pourquoi": "x"},
+		{"zone": "auth", "pourquoi": "  "},
+		{"zone": "auth", "pourquoi": strings.Repeat("x", maxText+1)},
+		{"zone": "auth", "pourquoi": "x", "session": "someone else"},
+	} {
+		if c, s := (actor{t, "s", da}).event("PostToolUse", "mcp__linda__"+toolIntent, in); c != 1 || s == "" {
+			t.Errorf("%v: %d %q", in, c, s)
+		}
+	}
+	r, err := openRepo(t.Context(), da)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := r.space.Since(t.Context(), everything, ""); len(got) != 0 {
+		t.Fatalf("published: %v", got)
+	}
+}
+
+func TestBrokenSpaceNeverStopsTheWork(t *testing.T) {
+	t.Parallel()
+	da, _ := worktrees(t)
+	if err := os.MkdirAll(filepath.Join(da, ".git", "linda", "space.jsonl"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c, s := actor{t, "s", da}.event("PreToolUse", "Edit", edit(da, "auth/x.go"))
+	if c != 1 || s == "" {
+		t.Fatalf("%d %q", c, s)
+	}
+}
+
+func TestMCP(t *testing.T) {
+	t.Parallel()
+	in := `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"declare_intent","arguments":{"zone":"auth","pourquoi":"x"}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"declare_intent","arguments":{"zone":"nope","pourquoi":"x"}}}
+{"jsonrpc":"2.0","id":4,"method":"nope"}
+`
+	var out bytes.Buffer
+	if err := serveMCP([]Zone{{Name: "auth"}}, strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	for i, w := range []string{`"protocolVersion":"2025-06-18"`, `"enum":["auth"]`, `"isError":false`, `"isError":true`, `-32601`} {
+		if len(lines) != 5 || !strings.Contains(lines[i], w) {
+			t.Fatalf("%d lines, line %d lacks %s:\n%s", len(lines), i, w, out.String())
+		}
 	}
 }
