@@ -59,35 +59,72 @@ func (c *Core) Prompt(ctx context.Context, s Session, text string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	st.Prompt, st.Announced = text, false
+	pending := st.Pending
+	st.Prompt, st.Announced, st.Pending = text, false, ""
 	if err := c.Memory.Save(s.ID, st); err != nil {
 		return "", err
 	}
 	v, failed := c.classify(ctx, Exchange{User: text})
 	say, err := c.follow(ctx, s, v.Subjects)
-	return say, errors.Join(err, failed)
+	if pending != "" && say != "" {
+		pending += "\n"
+	}
+	return pending + say, errors.Join(err, failed)
 }
 
-// Finish handles the end of an answer. If the exchange seems to settle something
-// that matters to others, the model is asked, once, to announce it. It writes the
-// sentence, and may decline.
-func (c *Core) Finish(ctx context.Context, s Session, answer string) error {
+// Finish handles the end of an answer. The whole exchange says more than the
+// person's words alone ("yes, do it"), so the session is subscribed again. The
+// model is held back at most once per turn, for everything at the same time: a
+// decision it has not read, and an announcement it seems to have forgotten. It
+// writes the sentence, and may decline. Notice is for the person, not the model.
+func (c *Core) Finish(ctx context.Context, s Session, answer string) (notice string, err error) {
 	st, err := c.Memory.Load(s.ID)
-	if err != nil || st.Announced || st.Prompt == "" {
-		return err
+	if err != nil || st.Prompt == "" {
+		return "", err
 	}
-	e := Exchange{st.Prompt, answer}
+	e, announced := Exchange{st.Prompt, answer}, st.Announced
 	st.Prompt = "" // once per turn
 	if err := c.Memory.Save(s.ID, st); err != nil {
-		return err
+		return "", err
 	}
-	v, err := c.classify(ctx, e)
-	if err != nil || !v.Impact || len(v.Subjects) == 0 {
-		return err
+	var v Verdict
+	var failed error
+	if !announced {
+		v, failed = c.classify(ctx, e)
 	}
-	return Refusal(fmt.Sprintf("Cet échange semble établir quelque chose de nouveau sur : %s. "+
-		"Si cela peut changer le travail d'autres sessions, annonce-le avec %s. Sinon, n'annonce rien. "+
-		"Dans les deux cas, termine sans répéter ta réponse.", strings.Join(v.Subjects, ", "), ToolDecision))
+	news, joined, err := c.gather(ctx, s, v.Subjects)
+	if err != nil {
+		return "", errors.Join(err, failed)
+	}
+	var hold []string
+	if slices.ContainsFunc(news, func(t ts.Tuple) bool { return t[fKind] == decision }) {
+		hold = append(hold, tell(news, joined)+"\nSi cela change ta réponse, corrige-la. Sinon, ne la répète pas.")
+	} else if len(news) > 0 {
+		// Not worth holding the model back: it is told at the next message.
+		if st, err = c.Memory.Load(s.ID); err != nil {
+			return "", err
+		}
+		st.Pending = tell(news, joined)
+		if err := c.Memory.Save(s.ID, st); err != nil {
+			return "", err
+		}
+	}
+	if v.Impact && len(v.Subjects) > 0 {
+		hold = append(hold, fmt.Sprintf("Cet échange semble établir quelque chose de nouveau sur : %s. "+
+			"Si cela peut changer le travail d'autres sessions, annonce-le avec %s. Sinon, n'annonce rien. "+
+			"Dans les deux cas, termine sans répéter ta réponse.", strings.Join(v.Subjects, ", "), ToolDecision))
+	}
+	if v.Impact && len(v.Subjects) == 0 {
+		notice = "Cet échange semble établir quelque chose qui peut concerner d'autres sessions, mais aucun sujet suivi n'y correspond : " +
+			"elles n'en sauront rien. Pour ouvrir un sujet : au-courant subject open NOM \"DESCRIPTION\""
+	}
+	if len(hold) > 0 {
+		if notice != "" { // a refusal only reaches the model
+			hold = append(hold, "Transmets aussi ceci à la personne. "+notice)
+		}
+		return "", Refusal(strings.Join(hold, "\n\n"))
+	}
+	return notice, failed
 }
 
 // classify calls the classifier, if any, and holds it to the list of subjects.
@@ -203,38 +240,41 @@ func (c *Core) Leave(ctx context.Context, s Session) error {
 	return errors.Join(s.leave(ctx, c.Space), c.Memory.Forget(s.ID))
 }
 
-// follow subscribes the session to subjects and tells what is new. Joining a
-// subject also brings everything already said about it.
+// follow subscribes the session to subjects and tells what is new.
 func (c *Core) follow(ctx context.Context, s Session, subjects []string) (string, error) {
+	news, joined, err := c.gather(ctx, s, subjects)
+	return tell(news, joined), err
+}
+
+// gather subscribes the session to subjects and returns what it has not been
+// told. Joining a subject also brings everything already said about it.
+func (c *Core) gather(ctx context.Context, s Session, subjects []string) (news []ts.Tuple, joined bool, err error) {
 	before, err := s.subscriptions(ctx, c.Space)
 	if err != nil {
-		return "", err
+		return nil, false, err
 	}
-	var joined []string
+	var added []string
 	for _, name := range subjects {
-		if slices.Contains(before, name) || slices.Contains(joined, name) {
+		if slices.Contains(before, name) || slices.Contains(added, name) {
 			continue
 		}
 		if err := s.publish(ctx, c.Space, subscription, name, ""); err != nil {
-			return "", err
+			return nil, false, err
 		}
-		joined = append(joined, name)
+		added = append(added, name)
 	}
-	news, err := c.unread(ctx, s, joined)
-	if err != nil {
-		return "", err
+	if news, err = c.unread(ctx, s, added); err != nil || len(added) == 0 {
+		return news, false, err
 	}
-	if len(joined) == 0 {
-		return fresh(news), nil
+	known, _, err := s.others(ctx, c.Space, "", added)
+	return append(known, news...), true, err
+}
+
+func tell(news []ts.Tuple, joined bool) string {
+	if joined && len(news) > 0 {
+		return "Déjà dit ou fait sur tes sujets. " + quoted + "\n" + describe(news)
 	}
-	known, _, err := s.others(ctx, c.Space, "", joined)
-	if err != nil {
-		return "", err
-	}
-	if known = append(known, news...); len(known) == 0 {
-		return "", nil
-	}
-	return "Déjà dit ou fait sur tes sujets. " + quoted + "\n" + describe(known), nil
+	return fresh(news)
 }
 
 // unread returns what the session has not been told about its subjects, except

@@ -55,7 +55,12 @@ func runHook(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) int
 		fmt.Fprintln(stderr, "au-courant :", err)
 		return 1
 	case say != "":
-		msg := map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": in.Event, "additionalContext": say}}
+		msg := map[string]any{}
+		if in.Event == "Stop" { // the model is done: this is for the person
+			msg["systemMessage"] = "au-courant : " + say
+		} else {
+			msg["hookSpecificOutput"] = map[string]any{"hookEventName": in.Event, "additionalContext": say}
+		}
 		if err != nil {
 			msg["systemMessage"] = "au-courant : " + err.Error()
 		}
@@ -118,7 +123,7 @@ func handle(ctx context.Context, in hookInput) (string, error) {
 		if in.Again {
 			return "", nil
 		}
-		return "", w.core.Finish(ctx, s, in.Answer)
+		return w.core.Finish(ctx, s, in.Answer)
 	case "SessionEnd":
 		return "", w.core.Leave(ctx, s)
 	}

@@ -52,7 +52,7 @@ Sessions do not message each other. They publish *tuples* in a shared space, and
 | Find whom to tell: same subject, exactly | The **space** and the core | Yes |
 | Draw the consequences | The **agent** on the other side | No |
 
-**The classifier is a role, not a technique.** It can be a small "System 1" model, which reacts without reasoning, or a deterministic computation: keywords, cosine similarity. Claude Haiku is provided; on 56 invented exchanges, it found 48 subjects out of 51 and 24 announcements out of 25, with no false alert. Any program can replace it: [which one to choose](docs/en/how-to/plug-in-an-adapter.md#which-one-to-choose).
+**The classifier is a role, not a technique.** It can be a small "System 1" model, which reacts without reasoning, or a deterministic computation: keywords, cosine similarity. Claude Haiku is provided; on 56 invented exchanges, it found at least 48 subjects out of 51 and all 25 announcements, with no false alert, in two runs. Any program can replace it: [which one to choose](docs/en/how-to/plug-in-an-adapter.md#which-one-to-choose).
 
 **For code, you can do without it.** A subject may have paths: the file being edited is enough to recognise it, and the first edit is held back until the agent has said what it is going to do.
 

@@ -51,6 +51,7 @@ type State struct {
 	Cursor    ts.Cursor `json:"cursor"`    // what it has been told
 	Prompt    string    `json:"prompt"`    // what the person last said
 	Announced bool      `json:"announced"` // a decision was announced this turn
+	Pending   string    `json:"pending"`   // what to tell it at the next message
 }
 
 // Memory is the port to where states are kept. An unknown session has a zero

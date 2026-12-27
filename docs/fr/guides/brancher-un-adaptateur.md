@@ -20,7 +20,7 @@ Donnez sa commande dans `AUCOURANT_CLASSIFIER`. Elle est lancée à chaque écha
 ```
 
 - `subjects` : des noms **pris dans la liste reçue**. Tout autre nom est refusé et signalé.
-- `impact` : vrai si l'échange établit quelque chose de nouveau qui peut changer le travail des autres.
+- `impact` : vrai si l'échange établit quelque chose de nouveau qui peut changer le travail des autres, **même si `subjects` est vide** : la personne est alors invitée à ouvrir un sujet.
 
 Au bout de 12 secondes, l'appel est abandonné et le travail continue.
 
@@ -52,7 +52,7 @@ Sur les 56 échanges de `eval/`, avec le message seul pour les sujets :
 
 | | Sujets retrouvés | Échanges avec un sujet en trop | Annonces détectées | Durée d'un appel |
 |---|---|---|---|---|
-| Claude Haiku | 48 sur 51 | 1 | 24 sur 25 | environ 2 s |
+| Claude Haiku (2 passages) | 48 et 50 sur 51 | 2 et 1 | 25 sur 25 | environ 2 s |
 | Mots communs (ci-dessus) | 20 sur 51 | 2 | aucune | moins de 0,1 s |
 | Cosinus sur des suites de 4 lettres, seuil 0,12 | 20 sur 51 | 7 | aucune | moins de 0,1 s |
 

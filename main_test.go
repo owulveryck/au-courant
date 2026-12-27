@@ -71,8 +71,13 @@ func (a actor) send(event map[string]any) (code int, said string) {
 			E any    `json:"hookEventName"`
 			C string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
+		Person string `json:"systemMessage"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &msg); err != nil || msg.H.E != name {
+	err := json.Unmarshal(out.Bytes(), &msg)
+	if err == nil && name == "Stop" && msg.H.E == nil {
+		return 0, msg.Person
+	}
+	if err != nil || msg.H.E != name {
 		a.t.Fatalf("%v: %v %s", name, err, out.String())
 	}
 	return 0, msg.H.C
@@ -260,7 +265,52 @@ printf '{"subjects":[%s],"impact":%s}' "$s" "$i"
 	c, s = say(d, "et le lancement ?")
 	want(t, "dan catches up", c, s, 0, "le lancement est en mars")
 
+	// "yes, do it" says nothing alone: the answer tells what it is about.
+	answered := func(who actor, answer string) (int, string) {
+		return who.send(map[string]any{"hook_event_name": "Stop", "session_id": who.id, "cwd": dir, "last_assistant_message": answer})
+	}
+	e := actor{t, "eve", dir}
+	c, s = say(e, "oui, fais-le")
+	want(t, "eve is too brief", c, s, 0)
+	c, s = answered(e, "Je prépare le lancement.")
+	want(t, "eve is told before she ends", c, s, 2, "le lancement est en mars")
+	c, s = say(e, "merci")
+	want(t, "eve is told once", c, s, 0)
+
+	// A decision made during a long answer is read before it ends, and the
+	// reminder comes in the same stop.
+	c, s = a.event("PostToolUse", "mcp__au-courant__"+core.ToolDecision, map[string]any{"sujet": "lancement", "decision": "finalement en avril"})
+	want(t, "alice changes the date", c, s, 0)
+	c, s = answered(e, "C'est tranché pour le lancement.")
+	want(t, "one stop for both", c, s, 2, "finalement en avril", "semble établir")
+	c, s = answered(e, "C'est tranché pour le lancement.")
+	want(t, "and only one", c, s, 0)
+
+	// The rest does not hold anyone back: it waits for the next message.
+	c, s = say(e, "encore un mot")
+	want(t, "nothing new", c, s, 0)
+	f := actor{t, "fay", dir}
+	c, s = say(f, "le lancement ?")
+	want(t, "fay arrives", c, s, 0, "finalement en avril")
+	c, s = f.event("PostToolUse", "mcp__au-courant__"+core.ToolIntent, map[string]any{"sujet": "lancement", "pourquoi": "écrire l'annonce"})
+	want(t, "fay has a plan", c, s, 0)
+	c, s = answered(e, "Voilà.")
+	want(t, "eve is not held back for a plan", c, s, 0)
+	if strings.Contains(s, "écrire l'annonce") {
+		t.Fatal("a plan is for the model, not the person: ", s)
+	}
+	c, s = say(e, "continue")
+	want(t, "but hears about it", c, s, 0, "écrire l'annonce")
+
+	// Outside the list, the person is told, and the model is not disturbed.
+	c, s = say(e, "c'est tranché, on déménage")
+	want(t, "no subject", c, s, 0)
+	c, s = answered(e, "Entendu.")
+	want(t, "the person may open one", c, s, 0, "subject open")
+
 	// A classifier that fails or invents is reported, and stops nothing.
+	c, s = say(d, "quoi de neuf ?")
+	want(t, "dan is up to date", c, s, 0, "finalement en avril")
 	c, s = say(d, "panne")
 	want(t, "broken classifier", c, s, 1, "en panne")
 	c, s = say(d, "invente")

@@ -73,7 +73,7 @@ func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer
 	}
 	wg.Wait()
 
-	var expected, found, extra, impacts, alerts, right, failed int
+	var expected, found, extra, foundWhole, extraWhole, impacts, alerts, right, failed int
 	var took []time.Duration
 	for i, e := range examples {
 		r := results[i]
@@ -83,7 +83,8 @@ func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer
 			fmt.Fprintf(out, "échec : %v\n", r.err)
 			continue
 		}
-		wrong := slices.ContainsFunc(r.alone.Subjects, func(s string) bool { return !slices.Contains(e.Subjects, s) })
+		unexpected := func(s string) bool { return !slices.Contains(e.Subjects, s) }
+		wrong := slices.ContainsFunc(r.alone.Subjects, unexpected)
 		missed := false
 		for _, s := range e.Subjects {
 			expected++
@@ -92,6 +93,9 @@ func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer
 			} else {
 				missed = true
 			}
+			if slices.Contains(r.whole.Subjects, s) {
+				foundWhole++
+			}
 		}
 		count := func(n *int, yes bool) {
 			if yes {
@@ -99,6 +103,7 @@ func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer
 			}
 		}
 		count(&extra, wrong)
+		count(&extraWhole, slices.ContainsFunc(r.whole.Subjects, unexpected))
 		count(&impacts, e.Impact)
 		count(&alerts, r.whole.Impact)
 		count(&right, e.Impact && r.whole.Impact)
@@ -111,10 +116,13 @@ func evaluate(ctx context.Context, by core.Classifier, dir string, out io.Writer
 Abonnement, sur le message seul :
   sujets retrouvés         %d/%d
   échanges avec un sujet en trop %d
+Abonnement, sur l'échange entier :
+  sujets retrouvés         %d/%d
+  échanges avec un sujet en trop %d
 Annonce, sur l'échange entier :
   alertes justifiées       %d/%d
   annonces détectées       %d/%d
 Durée médiane d'un appel : %v
-`, len(examples), failed, found, expected, extra, right, alerts, right, impacts, took[len(took)/2].Round(time.Millisecond))
+`, len(examples), failed, found, expected, extra, foundWhole, expected, extraWhole, right, alerts, right, impacts, took[len(took)/2].Round(time.Millisecond))
 	return nil
 }

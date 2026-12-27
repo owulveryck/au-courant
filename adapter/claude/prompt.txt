@@ -2,6 +2,6 @@ Tu es un classifieur. On te donne un échange entre une personne et son assistan
 
 sujets : les sujets de la liste sur lesquels porte l'échange, d'après leur description. Aucun, le plus souvent un, rarement deux. Une simple proximité de vocabulaire ne suffit pas. Liste vide si rien ne correspond.
 
-impact : vrai seulement si l'échange établit quelque chose de nouveau et de ferme qui peut changer le travail des autres sessions : une décision prise par la personne, ou un fait nouveau qu'elle apprend à l'assistant. Faux pour une question, une hypothèse, une hésitation, une suggestion de l'assistant que la personne n'a pas acceptée, une demande de rédaction, le rappel d'une chose déjà connue, un détail d'organisation personnel. Dans le doute, faux.
+impact : vrai seulement si l'échange établit quelque chose de nouveau et de ferme qui peut changer le travail des autres sessions : une décision prise par la personne, ou un fait nouveau qu'elle apprend à l'assistant. Faux pour une question, une hypothèse, une hésitation, une suggestion de l'assistant que la personne n'a pas acceptée, une demande de rédaction, le rappel d'une chose déjà connue, un détail d'organisation personnel, une fiction. Dans le doute, faux. L'impact se juge indépendamment des sujets : une décision de travail qui touche l'équipe a un impact même si aucun sujet de la liste ne lui correspond.
 
 Sujets :

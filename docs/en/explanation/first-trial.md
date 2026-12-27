@@ -56,15 +56,22 @@ Two observations:
 - Bob's agent also announced the date of 12 January as a decision, in all three runs. That was not wrong, but it is the kind of announcement that would become noise with ten sessions.
 - The agents always announced on their own, without waiting for the reminder at the end of the answer. To see it act, we removed the rules given when the session opens (2 runs): Alice's agent forgot to announce, the classifier spotted it, and the agent then published the decision, both times.
 
+## Trial 3: at the end of an answer
+
+The same day, two Sonnet sessions, without the opening hook. Alice has decided on a release on 16 March; a note in the folder still says 12 January. The person asks, in French: "Summarise note.txt in one sentence", which names no subject.
+
+In both runs, the agent first answered "12 January". The hook held it back once, with Alice's decision, and it corrected its answer before ending. Here again the case was favourable: the two dates contradict each other.
+
 ## The classifier alone
 
 A small Claude model (Haiku), on 56 invented exchanges and 8 subjects, some of them close: prices and budget, hiring and training. A batch of 16 is deliberately tricky: implicit decisions, hypotheses, fiction.
 
-| | Result |
-|---|---|
-| Subjects found, from the person's message alone | 48 out of 51 |
-| Exchanges with a subject too many | 1 out of 56 |
-| Justified alerts | 24 out of 24 |
-| Announcements detected | 24 out of 25 |
+| | First instructions | Clarified instructions (2 runs) |
+|---|---|---|
+| Subjects found, from the person's message alone | 48 out of 51 | 48 and 50 out of 51 |
+| Exchanges with a subject too many, from the message alone | 1 out of 56 | 2 and 1 out of 56 |
+| Subjects found, from the whole exchange | not measured | 49 and 51 out of 51 |
+| Justified alerts | 24 out of 24 | 25 out of 25 twice |
+| Announcements detected | 24 out of 25 | 25 out of 25 twice |
 
-The missed announcement was about moving offices, which was in none of the subjects. The exchanges and their expected answers were written by the same hand as the classifier's instructions: real conversations will be more ambiguous. To repeat the measurement: `AUCOURANT_CLASSIFIER=claude au-courant eval eval/`.
+The announcement missed at first was about moving offices, which was in none of the subjects. The instructions now say that impact is judged independently of the list. They were therefore corrected from this very set of exchanges: the new score is a little flattering. The exchanges and their expected answers were written by the same hand as the classifier's instructions: real conversations will be more ambiguous. To repeat the measurement: `AUCOURANT_CLASSIFIER=claude au-courant eval eval/`.

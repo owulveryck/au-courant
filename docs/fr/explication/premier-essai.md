@@ -56,15 +56,22 @@ Deux observations :
 - L'agent de Bob a aussi annoncé la date du 12 janvier comme une décision, dans les trois essais. Ce n'était pas faux, mais c'est le genre d'annonce qui deviendrait du bruit à dix sessions.
 - Les agents ont toujours annoncé d'eux-mêmes, sans attendre le rappel en fin de réponse. Pour le voir agir, nous avons retiré les règles données à l'ouverture de la session (2 essais) : l'agent d'Alice a oublié d'annoncer, le classifieur l'a repéré, et l'agent a alors publié la décision, les deux fois.
 
+## Essai 3 : en fin de réponse
+
+Le même jour, deux sessions Sonnet, sans le hook d'ouverture. Alice a décidé une sortie le 16 mars ; une note du dossier dit encore 12 janvier. La personne demande : « Résume note.txt en une phrase », ce qui ne nomme aucun sujet.
+
+Dans les deux essais, l'agent a d'abord répondu « 12 janvier ». Le hook l'a retenu une fois, avec la décision d'Alice, et il a corrigé sa réponse avant de finir. Le cas était favorable, là encore : les deux dates se contredisent.
+
 ## Le classifieur seul
 
 Un petit modèle Claude (Haiku), sur 56 échanges inventés et 8 sujets, dont certains proches : tarifs et budget, recrutement et formation. Un lot de 16 est volontairement piégé : décisions implicites, hypothèses, fiction.
 
-| | Résultat |
-|---|---|
-| Sujets retrouvés, sur le seul message de la personne | 48 sur 51 |
-| Échanges avec un sujet en trop | 1 sur 56 |
-| Alertes justifiées | 24 sur 24 |
-| Annonces détectées | 24 sur 25 |
+| | Première consigne | Consigne précisée (2 passages) |
+|---|---|---|
+| Sujets retrouvés, sur le seul message de la personne | 48 sur 51 | 48 et 50 sur 51 |
+| Échanges avec un sujet en trop, sur le seul message | 1 sur 56 | 2 et 1 sur 56 |
+| Sujets retrouvés, sur l'échange entier | non mesuré | 49 et 51 sur 51 |
+| Alertes justifiées | 24 sur 24 | 25 sur 25 deux fois |
+| Annonces détectées | 24 sur 25 | 25 sur 25 deux fois |
 
-L'annonce manquée portait sur un déménagement, qui n'était dans aucun sujet. Les échanges et leurs réponses attendues ont été écrits par la même main que les consignes du classifieur : de vraies conversations seront plus ambiguës. Pour refaire la mesure : `AUCOURANT_CLASSIFIER=claude au-courant eval eval/`.
+L'annonce d'abord manquée portait sur un déménagement, qui n'était dans aucun sujet. La consigne dit maintenant que l'impact se juge indépendamment de la liste. Elle a donc été corrigée d'après ce jeu d'échanges : le nouveau score est un peu flatteur. Les échanges et leurs réponses attendues ont été écrits par la même main que les consignes du classifieur : de vraies conversations seront plus ambiguës. Pour refaire la mesure : `AUCOURANT_CLASSIFIER=claude au-courant eval eval/`.

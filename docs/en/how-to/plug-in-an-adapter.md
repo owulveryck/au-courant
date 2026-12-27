@@ -20,7 +20,7 @@ Give its command in `AUCOURANT_CLASSIFIER`. It is run at each exchange and recei
 ```
 
 - `subjects`: names **taken from the list received**. Any other name is refused and reported.
-- `impact`: true if the exchange settles something new that may change the work of others.
+- `impact`: true if the exchange settles something new that may change the work of others, **even if `subjects` is empty**: the person is then invited to open a subject.
 
 After 12 seconds, the call is given up and the work goes on.
 
@@ -52,7 +52,7 @@ On the 56 exchanges of `eval/`, with the message alone for subjects:
 
 | | Subjects found | Exchanges with one subject too many | Announcements detected | Time per call |
 |---|---|---|---|---|
-| Claude Haiku | 48 out of 51 | 1 | 24 out of 25 | about 2 s |
+| Claude Haiku (2 runs) | 48 and 50 out of 51 | 2 and 1 | 25 out of 25 | about 2 s |
 | Shared words (above) | 20 out of 51 | 2 | none | under 0.1 s |
 | Cosine on 4-letter sequences, threshold 0.12 | 20 out of 51 | 7 | none | under 0.1 s |
 

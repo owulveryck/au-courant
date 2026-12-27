@@ -36,7 +36,7 @@ L'outil valide seulement. C'est le hook `PostToolUse` qui publie.
 | `UserPromptSubmit` | Fait reconnaître les sujets du message, y abonne la session, montre les nouveautés |
 | `PreToolUse` | Retient l'édition si le fichier dépend d'un sujet non déclaré, ou si une décision non lue vient d'arriver ; sinon, montre les nouveautés |
 | `PostToolUse` | Publie une `modif` ou une déclaration, puis montre les nouveautés |
-| `Stop` | Fait juger l'échange ; s'il mérite une annonce que l'agent n'a pas faite, le lui demande une fois |
+| `Stop` | Fait juger l'échange entier et abonne la session à ses sujets. Retient l'agent une seule fois s'il n'a pas lu une décision, ou s'il semble avoir oublié une annonce. Si l'échange compte mais n'entre dans aucun sujet, prévient la personne |
 | `SessionEnd` | Retire les intentions et les abonnements de la session |
 
 Les **nouveautés** sont les tuples des autres sessions, sur les sujets auxquels la session est abonnée, qu'elle n'a pas encore vus. S'abonner à un sujet montre aussi tout ce qui en a déjà été dit.

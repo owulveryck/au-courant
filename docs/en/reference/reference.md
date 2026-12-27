@@ -36,7 +36,7 @@ The tool only validates. The `PostToolUse` hook does the publishing.
 | `UserPromptSubmit` | Has the subjects of the message recognised, subscribes the session to them, shows what is new |
 | `PreToolUse` | Holds the edit back if the file depends on an undeclared subject, or if an unread decision has just arrived; otherwise, shows what is new |
 | `PostToolUse` | Publishes a `modif` or a declaration, then shows what is new |
-| `Stop` | Has the exchange judged; if it deserves an announcement the agent has not made, asks for it once |
+| `Stop` | Has the whole exchange judged and subscribes the session to its subjects. Holds the agent back only once if it has not read a decision, or seems to have forgotten an announcement. If the exchange matters but fits no subject, tells the person |
 | `SessionEnd` | Withdraws the session's intentions and subscriptions |
 
 **What is new** means the tuples of other sessions, on the subjects the session is subscribed to, that it has not seen yet. Subscribing to a subject also shows everything already said about it.

@@ -52,7 +52,7 @@ Les sessions ne s'envoient pas de messages. Elles publient des *tuples* dans un 
 | Trouver qui prévenir : même sujet, à l'identique | L'**espace** et le cœur | Oui |
 | En tirer les conséquences | L'**agent** d'en face | Non |
 
-**Le classifieur est un rôle, pas une technique.** Ce peut être un petit modèle « système 1 », qui réagit sans raisonner, ou un calcul déterministe : mots-clés, similarité cosinus. Claude Haiku est fourni ; sur 56 échanges inventés, il a retrouvé 48 sujets sur 51 et 24 annonces sur 25, sans fausse alerte. N'importe quel programme peut le remplacer : [lequel choisir](docs/fr/guides/brancher-un-adaptateur.md#lequel-choisir).
+**Le classifieur est un rôle, pas une technique.** Ce peut être un petit modèle « système 1 », qui réagit sans raisonner, ou un calcul déterministe : mots-clés, similarité cosinus. Claude Haiku est fourni ; sur 56 échanges inventés, il a retrouvé au moins 48 sujets sur 51 et les 25 annonces, sans fausse alerte, sur deux passages. N'importe quel programme peut le remplacer : [lequel choisir](docs/fr/guides/brancher-un-adaptateur.md#lequel-choisir).
 
 **Pour du code, on peut s'en passer.** Un sujet peut avoir des chemins : le fichier édité suffit à le reconnaître, et la première édition est retenue jusqu'à ce que l'agent ait dit ce qu'il va faire.
 
